@@ -1,9 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="198" height="44" viewBox="0 0 198 44" role="img" aria-label="Watch Setup Guide">
-  <rect width="198" height="44" rx="9" fill="#0f172a"/>
-  <rect x="0.75" y="0.75" width="196.5" height="42.5" rx="8.25" fill="none" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.5"/>
-  <g transform="translate(20,11)">
-    <circle cx="11" cy="11" r="10" fill="none" stroke="#38bdf8" stroke-width="2"/>
-    <polygon points="9,7 16,11 9,15" fill="#38bdf8"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="218" height="40" viewBox="0 0 218 40" role="img" aria-label="Watch Setup Guide">
+  <rect width="218" height="40" rx="2" fill="#0f172a"/>
+  <g transform="translate(18,12)">
+    <rect width="22" height="16" rx="4" fill="#38bdf8"/>
+    <polygon points="8.5,4.2 15.5,8 8.5,11.8" fill="#0f172a"/>
   </g>
-  <text x="114" y="27" font-family="Segoe UI,Inter,Arial,sans-serif" font-size="14" font-weight="700" fill="#e2e8f0" text-anchor="middle" letter-spacing="0.3">Watch Setup Guide</text>
+  <text x="125" y="24.5" font-family="Segoe UI,DejaVu Sans,Verdana,sans-serif" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle" letter-spacing="1.4">WATCH SETUP GUIDE</text>
 </svg>

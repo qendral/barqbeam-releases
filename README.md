@@ -10,22 +10,22 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/latest-release.svg" alt="Latest Release" /></a><br />
+  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/v2/latest-release.svg" alt="Latest Release" /></a><br />
   <sub><i>Latest Release</i></sub><br /><br />
-  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/downloads.svg" alt="Total Downloads" /></a><br />
+  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/v2/downloads.svg" alt="Total Downloads" /></a><br />
   <sub><i>Total Downloads</i></sub><br /><br />
-  <img src="screenshots/badges/platform.svg" alt="Windows 10/11 (x64)" /><br />
+  <img src="screenshots/badges/v2/platform.svg" alt="Windows 10/11 (x64)" /><br />
   <sub><i>Windows 10/11 x64</i></sub><br /><br />
-  <img src="screenshots/badges/installer.svg" alt="5.4 MB Installer" /><br />
+  <img src="screenshots/badges/v2/installer.svg" alt="5.4 MB Installer" /><br />
   <sub><i>5.4 MB Installer</i></sub><br /><br />
-  <img src="screenshots/badges/engine.svg" alt="Rust + Tauri v2" /><br />
+  <img src="screenshots/badges/v2/engine.svg" alt="Rust + Tauri v2" /><br />
   <sub><i>Rust + Tauri v2</i></sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/btn-download.svg" alt="Download for Windows x64" height="40" /></a>
+  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/v2/btn-download.svg" alt="Download for Windows x64" height="40" /></a>
   &nbsp;
-  <a href="https://youtu.be/tR4X2Kdfq98"><img src="screenshots/badges/btn-video.svg" alt="Watch Setup Guide" height="40" /></a>
+  <a href="https://youtu.be/tR4X2Kdfq98"><img src="screenshots/badges/v2/btn-video.svg" alt="Watch Setup Guide" height="40" /></a>
 </p>
 
 <p align="center">

@@ -9,8 +9,8 @@
 </p>
 
 <p align="center">
-  <strong>Fast, lightweight Windows download manager with a native media engine — built in Rust.</strong><br />
-  No ads · No trial · No sign-up · No external FFmpeg or yt-dlp required
+  A Windows download manager written in Rust, with built-in media support.<br />
+  No ads · No trial · No sign-up · No FFmpeg or yt-dlp needed
 </p>
 
 <p align="center">
@@ -33,11 +33,11 @@
 </p>
 
 <p align="center">
-  <sub>Per-user installer (no Administrator rights needed) · English &amp; Arabic installer · First launch shows SmartScreen? <a href="#faq">See why</a>.</sub>
+  <sub>Installs per user without admin rights · English and Arabic setup · SmartScreen warning? <a href="#faq">See why</a>.</sub>
 </p>
 
 <p align="center">
-  <a href="#why-voltget">Why VoltGet</a> ·
+  <a href="#highlights">Highlights</a> ·
   <a href="#voltget-vs-idm">Comparison</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#quick-start">Quick Start</a> ·
@@ -49,25 +49,25 @@
   <img src="screenshots/voltget-home.png" alt="VoltGet Main Interface" width="900" />
 </p>
 
-> **What's New in [v1.0.2](https://github.com/qendral/voltget-releases/releases/tag/v1.0.2):** Fast **8-segment `minisign`-verified** in-app updater (zero browser redirects), redesigned compact 2-column Welcome Guide with embedded setup video, live segmented progress bar + IDM-style table in **Details ▾**, up to **32 parallel segments**, and a brand-new electric-blue icon.
+> New in [v1.0.2](https://github.com/qendral/voltget-releases/releases/tag/v1.0.2): Updates now download inside the app across 8 connections with `minisign` verification. This release also adds a compact Welcome Guide with the setup video, live segment progress in Details, up to 32 segments, and a new blue icon.
 
 ---
 
-## Why VoltGet
+## Highlights
 
-| | |
-| :--- | :--- |
-| ⚡ **1–32 parallel segments** | True HTTP `Range` workers with **dynamic work-stealing** (finished workers split remaining bytes from slower ones), `12s` Stall Guard reconnect, and direct random-access writes — no post-download merge freeze. |
-| 🎬 **Native media engine** | Built-in Rust support for **YouTube** (SABR, MP4/WebM up to 4K/8K), **HLS** with **AES-128 decryption**, **DASH**, **MEGA**, and **playlists** — with native MP4, WebM/EBML, and TS-to-MP4 muxers. **Zero FFmpeg or yt-dlp needed.** |
-| 🔄 **Refresh expired links** | Swap in a fresh URL (with updated cookies & headers) and resume a multi-gigabyte download right from the last saved byte. |
-| 🔐 **Session cookies & logins** | Forwards your active browser cookies and stores site credentials (Basic Auth) for protected downloads. |
-| 🌐 **Captures everything** | Bundled MV3 extension for **Chrome, Edge, Brave & Firefox**. One-click hover grabs on videos, **Reels**, **audio**, **images**, and links — plus **right-click → Download selected links**. |
-| 📋 **Smart HTML link extraction** | Paste or drag a text selection (even when URLs hide behind link text) and VoltGet extracts the real target URLs automatically. |
-| 📊 **Live segmented progress** | Proportional segmented bar + IDM-style per-segment breakdown inside **Details ▾**, rendered smoothly on the GPU. |
-| 🪶 **Tiny footprint** | **5.4 MB** installer and a **~10 MB Rust core** while actively downloading. Closing the window unloads WebView2 while downloads keep running in the tray. |
-| 🛡️ **Fast signed updates** | Checks automatically on startup and asks before downloading. Updates pull across **8 parallel connections** and pass **`minisign`** verification before running. |
-| 🌙 **Power tools built in** | **Shutdown / Sleep / Hibernate / custom command** after queues, **per-site extension toggle**, silent background auto-wake, smart filename/MIME detection, **Export / Import**, and move-file management. |
-| 🌍 **4 languages (full RTL)** | English, **العربية (Arabic)**, **فارسی (Persian)**, and **简体中文 (Chinese)** — plus an English/Arabic installer. |
+- Split downloads across 1 to 32 HTTP `Range` segments. Idle workers take remaining bytes from slower ones, and stalled connections retry after 12s. Each worker writes straight to disk, with no merge pause at the end.
+- Save media from YouTube (SABR, MP4 and WebM up to 4K/8K), HLS with AES-128 decryption, DASH, MEGA, and playlists. Built-in Rust muxers handle MP4, WebM/EBML, and TS-to-MP4 output without FFmpeg or yt-dlp.
+- Refresh an expired URL with updated cookies and headers, then resume your download from the last saved byte.
+- Forward active browser cookies and store Basic Auth logins for protected sites.
+- Capture videos, Reels, audio, images, and links with the bundled MV3 extension for Chrome, Edge, Brave, and Firefox. Select text on any page, right-click, and send every link inside to VoltGet.
+- Toggle the extension per site when you prefer your browser's own downloader.
+- Paste or drag web selections that hide addresses behind link text; VoltGet pulls out the real URLs for you.
+- Open Details to inspect a live segmented progress bar and per-segment status table.
+- Download with a 5.4 MB installer and a ~10 MB Rust core in Task Manager. Close the window to unload WebView2 while downloads continue in the system tray.
+- Check for updates at startup, confirm before downloading, and install inside the app. Updates fetch across 8 connections and pass `minisign` verification before launch.
+- Run shutdown, sleep, hibernate, or a custom command when a queue finishes. Wake VoltGet silently in the background when links arrive.
+- Detect filenames from HTTP headers and MIME types, move finished files, and export or import your download list.
+- Switch between English, Arabic, Persian, and Simplified Chinese, with full RTL layout and an English/Arabic installer.
 
 ---
 
@@ -75,38 +75,39 @@
 
 | Feature | VoltGet | IDM | Typical Electron Managers |
 | :--- | :---: | :---: | :---: |
-| **Price & ads** | **Free, no ads, no trial** | Paid after 30-day trial | Varies |
-| **Installer size** | **5.4 MB** | ~12 MB | 80–150 MB |
-| **Core engine** | **Native Rust (tray-first)** | Native C++ | Node / Chromium |
-| **Parallel segments** | **1–32 + work-stealing** | Up to 32 | Varies |
-| **YouTube / HLS / DASH muxing** | **Built-in (no FFmpeg)** | Basic / browser capture | Usually needs yt-dlp + FFmpeg |
-| **Refresh expired links** | **Built-in** | Built-in | Often missing |
-| **Arabic & RTL UI** | **Built-in (app + installer)** | Limited | Rarely complete |
-| **Signed in-app updates** | **8-segment + `minisign`** | Manual / popup | Standard single-stream |
-| **Admin rights to install** | **Not required** | Often required | Varies |
+| Price and ads | Free, no ads, no trial | Paid after 30-day trial | Varies |
+| Installer size | 5.4 MB | ~12 MB | 80 to 150 MB |
+| Core engine | Native Rust, tray-first | Native C++ | Node / Chromium |
+| Parallel segments | 1 to 32, work-stealing | Up to 32 | Varies |
+| YouTube / HLS / DASH muxing | Built-in, no FFmpeg | Basic browser capture | Usually needs yt-dlp + FFmpeg |
+| Refresh expired links | Built-in | Built-in | Often missing |
+| Arabic and RTL UI | App and installer | Limited | Rarely complete |
+| Signed in-app updates | 8-segment + `minisign` | Manual prompt | Single stream |
+| Admin rights to install | Not required | Often required | Varies |
 
 ---
 
 ## Screenshots
 
-| YouTube Watch — 14 Qualities | YouTube Home — Compact Hover Pill |
+| YouTube Watch (14 qualities) | YouTube Home (compact pill) |
 | :---: | :---: |
 | ![VoltGet YouTube Watch Overlay](screenshots/voltget-youtube-watch.jpg) | ![VoltGet YouTube Home Pill](screenshots/voltget-youtube-home.jpg) |
-| Choose MP4 / WebM qualities & sizes right on the player | Clean compact pill — never covers player controls |
+| Pick MP4 or WebM qualities and file sizes on the player. | Stays compact and keeps player controls clear. |
 
-### Lightweight Core Footprint
+### Core Process Usage
+
 <p align="center">
-  <img src="screenshots/voltget-ram.png" alt="VoltGet Core RAM Footprint" width="840" /><br />
-  <sub>Core <code>VoltGet</code> Rust engine in Task Manager (~10.0 MB RAM, 0.2% CPU) while actively downloading at 2.3 Mbps. While a UI window is open, Windows WebView2 runs separate renderer processes and unloads them automatically when minimized to the system tray.</sub>
+  <img src="screenshots/voltget-ram.png" alt="VoltGet Core RAM Usage" width="840" /><br />
+  <sub>The core <code>VoltGet</code> Rust process in Task Manager (~10.0 MB RAM, 0.2% CPU) during a 2.3 Mbps download. Open windows run separate WebView2 renderer processes, which unload automatically when you minimize VoltGet to the system tray.</sub>
 </p>
 
 ---
 
 ## Quick Start
 
-1. Download **`VoltGet_*_x64-setup.exe`** from [Releases](https://github.com/qendral/voltget-releases/releases/latest) and run it (no admin rights required).
-2. Follow the built-in **Welcome Guide** on first launch (or reopen it anytime via **Settings → Extensions → Watch video guide**) to load the bundled browser extension in Chrome, Edge, Brave, or Firefox.
-3. Prefer a visual walkthrough? [Watch the setup video on YouTube](https://youtu.be/tR4X2Kdfq98).
+1. Download `VoltGet_*_x64-setup.exe` from [Releases](https://github.com/qendral/voltget-releases/releases/latest) and run it. No admin rights are required.
+2. Follow the Welcome Guide on first launch to load the bundled extension in Chrome, Edge, Brave, or Firefox. Reopen it anytime from Settings → Extensions → Watch video guide.
+3. Prefer a walkthrough? [Watch the setup video on YouTube](https://youtu.be/tR4X2Kdfq98).
 
 ---
 
@@ -114,38 +115,38 @@
 
 | Item | Details |
 | :--- | :--- |
-| **Supported OS** | Windows 10 / 11 (x64) — WebView2 installs automatically if missing |
-| **Installer Size** | ~5.4 MB (per-user NSIS, no Administrator rights required) |
-| **Update Integrity** | Every update includes a `.sig` verified via `minisign` against the bundled public key before launching |
-| **Data & Privacy** | Zero ads, zero accounts, zero tracking — downloads & settings stay locally in SQLite |
+| Supported OS | Windows 10 / 11 (x64). WebView2 installs automatically if missing. |
+| Installer size | ~5.4 MB per-user NSIS setup, no admin rights required. |
+| Update integrity | Every release ships with a `.sig` file verified via `minisign` against the bundled public key before launch. |
+| Data and privacy | No ads, no accounts, and no telemetry. Downloads and settings stay locally in SQLite. |
 
 ---
 
 ## FAQ
 
 <details>
-<summary><strong>Why does Windows SmartScreen show "Windows protected your PC"?</strong></summary>
-VoltGet is an independent desktop app and does not yet carry a paid Windows EV code-signing certificate. Click <strong>More info → Run anyway</strong> on first install. All in-app updates are cryptographically verified with <code>minisign</code> before launching.
+<summary>Why does Windows SmartScreen show "Windows protected your PC"?</summary>
+VoltGet is an independent app without a paid Windows EV code-signing certificate yet. Click More info, then Run anyway on your first install. Later updates pass <code>minisign</code> verification before they run.
 </details>
 
 <details>
-<summary><strong>How do updates work?</strong></summary>
-VoltGet checks automatically on startup and shows a toast — clicking it opens the About dialog so you can confirm before downloading. Updates download across 8 parallel connections, verify their digital signature, and install in-app without opening a browser.
+<summary>How do updates work?</summary>
+VoltGet checks for new releases on startup and shows a notification. Click it to open the About dialog and confirm the download. Updates fetch across 8 connections, verify their signature, and install inside the app without opening a browser.
 </details>
 
 <details>
-<summary><strong>Do I need to download the browser extension separately?</strong></summary>
-No. It is bundled inside VoltGet's install folder. Open the folder and replay the embedded video guide anytime from <strong>Settings → Extensions</strong>.
+<summary>Do I need to download the browser extension separately?</summary>
+No. It ships inside VoltGet's install folder. Open that folder or replay the setup video anytime from Settings → Extensions.
 </details>
 
 <details>
-<summary><strong>Does VoltGet work on macOS or Linux?</strong></summary>
-Only <strong>Windows 10 / 11 (x64)</strong> installers are published right now.
+<summary>Does VoltGet run on macOS or Linux?</summary>
+Not yet. Only Windows 10 / 11 (x64) installers are published right now.
 </details>
 
 <details>
-<summary><strong>Is it really free with no ads or trial?</strong></summary>
-Yes — no sign-up, no trial timer, and no ads.
+<summary>Is it free, with no ads or trial timer?</summary>
+Yes. No account, no trial expiration, and no ads.
 </details>
 
 ---

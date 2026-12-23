@@ -5,6 +5,10 @@
 <h1 align="center">VoltGet</h1>
 
 <p align="center">
+  <b>English</b> · <a href="README.ar.md">العربية</a>
+</p>
+
+<p align="center">
   <strong>Fast, lightweight Windows download manager with a native media engine — built in Rust.</strong><br />
   No ads · No trial · No sign-up · No external FFmpeg or yt-dlp required
 </p>
@@ -33,10 +37,11 @@
 </p>
 
 <p align="center">
-  <a href="#highlights">Highlights</a> ·
+  <a href="#why-voltget">Why VoltGet</a> ·
   <a href="#voltget-vs-idm">Comparison</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#quick-start">Quick Start</a> ·
+  <a href="#security-and-requirements">Requirements</a> ·
   <a href="#faq">FAQ</a>
 </p>
 
@@ -44,27 +49,25 @@
   <img src="screenshots/voltget-home.png" alt="VoltGet Main Interface" width="900" />
 </p>
 
+> **What's New in [v1.0.2](https://github.com/qendral/voltget-releases/releases/tag/v1.0.2):** Fast **8-segment `minisign`-verified** in-app updater (zero browser redirects), redesigned compact 2-column Welcome Guide with embedded setup video, live segmented progress bar + IDM-style table in **Details ▾**, up to **32 parallel segments**, and a brand-new electric-blue icon.
+
 ---
 
-## Highlights
+## Why VoltGet
 
-- **Multi-segment acceleration (1–32 parts):** True parallel HTTP Range connections with **dynamic work-stealing** (finished workers split remaining bytes from slower ones), a 12s Stall Guard auto-reconnect, and direct random-access writing — no post-download merge freeze.
-- **Native media engine (zero external tools):** Built-in Rust support for **YouTube** (SABR, multi-quality MP4/WebM up to 4K/8K), **HLS** with **AES-128 decryption**, **DASH**, **MEGA**, and **playlists** — with native MP4, WebM/EBML, and TS-to-MP4 muxers.
-- **Refresh expired links without losing progress:** Swap in a fresh URL (with updated cookies & headers) and resume a multi-gigabyte download right from the last saved byte.
-- **Authenticated downloads & saved site logins:** The browser extension forwards your active session cookies, and VoltGet saves site credentials (Basic Auth) for protected links.
-- **Hover capture for everything, not just YouTube:** One-click hover download on videos, **Reels**, **audio**, **images**, and direct file links — plus **right-click → "Download selected links"** to grab an entire page in seconds.
-- **Smart HTML link extraction:** Paste or drag text selections (even when URLs are hidden behind file names) and VoltGet extracts the real target links automatically.
-- **Live segmented progress & tiny footprint:** Real-time segmented bar + IDM-style per-segment table inside **Details ▾**, packed into a **5.4 MB** installer with a **~10 MB Rust core** while actively downloading.
-- **Fast signed in-app auto-updates:** Updates download across **8 parallel segments**, verify a **minisign cryptographic signature** before running, and install with zero browser redirects.
-- **4 languages with full RTL:** English, **العربية (Arabic)**, **فارسی (Persian)**, and **简体中文 (Chinese)**.
-
-### More Built-In Power Tools
-
-- **Post-download actions:** Automatically **Shutdown**, **Sleep**, **Hibernate**, or **run a custom command** when a queue finishes.
-- **Per-site extension toggle:** Pause VoltGet on any specific website with one click from the extension popup.
-- **Silent background auto-wake:** Your browser wakes VoltGet in the background without opening a heavy UI window (single-instance safe).
-- **Smart filename & extension detection:** Resolves clean filenames and missing extensions automatically from Content-Disposition headers and MIME types.
-- **Backup & file management:** Full **Export / Import** for your download database & settings, configurable temp storage, queues, scheduler, and **Move downloaded file** directly from the app.
+| | |
+| :--- | :--- |
+| ⚡ **1–32 parallel segments** | True HTTP `Range` workers with **dynamic work-stealing** (finished workers split remaining bytes from slower ones), `12s` Stall Guard reconnect, and direct random-access writes — no post-download merge freeze. |
+| 🎬 **Native media engine** | Built-in Rust support for **YouTube** (SABR, MP4/WebM up to 4K/8K), **HLS** with **AES-128 decryption**, **DASH**, **MEGA**, and **playlists** — with native MP4, WebM/EBML, and TS-to-MP4 muxers. **Zero FFmpeg or yt-dlp needed.** |
+| 🔄 **Refresh expired links** | Swap in a fresh URL (with updated cookies & headers) and resume a multi-gigabyte download right from the last saved byte. |
+| 🔐 **Session cookies & logins** | Forwards your active browser cookies and stores site credentials (Basic Auth) for protected downloads. |
+| 🌐 **Captures everything** | Bundled MV3 extension for **Chrome, Edge, Brave & Firefox**. One-click hover grabs on videos, **Reels**, **audio**, **images**, and links — plus **right-click → Download selected links**. |
+| 📋 **Smart HTML link extraction** | Paste or drag a text selection (even when URLs hide behind link text) and VoltGet extracts the real target URLs automatically. |
+| 📊 **Live segmented progress** | Proportional segmented bar + IDM-style per-segment breakdown inside **Details ▾**, rendered smoothly on the GPU. |
+| 🪶 **Tiny footprint** | **5.4 MB** installer and a **~10 MB Rust core** while actively downloading. Closing the window unloads WebView2 while downloads keep running in the tray. |
+| 🛡️ **Fast signed updates** | Checks automatically on startup and asks before downloading. Updates pull across **8 parallel connections** and pass **`minisign`** verification before running. |
+| 🌙 **Power tools built in** | **Shutdown / Sleep / Hibernate / custom command** after queues, **per-site extension toggle**, silent background auto-wake, smart filename/MIME detection, **Export / Import**, and move-file management. |
+| 🌍 **4 languages (full RTL)** | English, **العربية (Arabic)**, **فارسی (Persian)**, and **简体中文 (Chinese)** — plus an English/Arabic installer. |
 
 ---
 
@@ -79,30 +82,42 @@
 | **YouTube / HLS / DASH muxing** | **Built-in (no FFmpeg)** | Basic / browser capture | Usually needs yt-dlp + FFmpeg |
 | **Refresh expired links** | **Built-in** | Built-in | Often missing |
 | **Arabic & RTL UI** | **Built-in (app + installer)** | Limited | Rarely complete |
-| **Signed in-app updates** | **8-segment + minisign** | Manual / popup | Standard single-stream |
+| **Signed in-app updates** | **8-segment + `minisign`** | Manual / popup | Standard single-stream |
 | **Admin rights to install** | **Not required** | Often required | Varies |
 
 ---
 
 ## Screenshots
 
-### YouTube Player — Multi-Quality Selection
-![VoltGet YouTube Watch Overlay](screenshots/voltget-youtube-watch.jpg)
-
-### YouTube Home — Compact Hover Pill
-![VoltGet YouTube Home Pill](screenshots/voltget-youtube-home.jpg)
+| YouTube Watch — 14 Qualities | YouTube Home — Compact Hover Pill |
+| :---: | :---: |
+| ![VoltGet YouTube Watch Overlay](screenshots/voltget-youtube-watch.jpg) | ![VoltGet YouTube Home Pill](screenshots/voltget-youtube-home.jpg) |
+| Choose MP4 / WebM qualities & sizes right on the player | Clean compact pill — never covers player controls |
 
 ### Lightweight Core Footprint
-![VoltGet Core RAM Footprint](screenshots/voltget-ram.png)
-<sub>Core VoltGet Rust engine row shown in Windows Task Manager (~10.0 MB RAM, 0.2% CPU) while actively downloading at 2.3 Mbps. While a UI window is open, Windows WebView2 runs separate renderer processes and unloads them automatically when minimized to the system tray.</sub>
+<p align="center">
+  <img src="screenshots/voltget-ram.png" alt="VoltGet Core RAM Footprint" width="840" /><br />
+  <sub>Core <code>VoltGet</code> Rust engine in Task Manager (~10.0 MB RAM, 0.2% CPU) while actively downloading at 2.3 Mbps. While a UI window is open, Windows WebView2 runs separate renderer processes and unloads them automatically when minimized to the system tray.</sub>
+</p>
 
 ---
 
 ## Quick Start
 
-1. Download the latest **VoltGet_*_x64-setup.exe** from [Releases](https://github.com/qendral/voltget-releases/releases/latest) and run it (no admin rights required).
-2. On first launch, follow the built-in **Welcome Guide** (or open it anytime via **Settings → Extensions → Watch video guide**) to load the bundled browser extension in Chrome, Edge, Brave, or Firefox.
+1. Download **`VoltGet_*_x64-setup.exe`** from [Releases](https://github.com/qendral/voltget-releases/releases/latest) and run it (no admin rights required).
+2. Follow the built-in **Welcome Guide** on first launch (or reopen it anytime via **Settings → Extensions → Watch video guide**) to load the bundled browser extension in Chrome, Edge, Brave, or Firefox.
 3. Prefer a visual walkthrough? [Watch the setup video on YouTube](https://youtu.be/tR4X2Kdfq98).
+
+---
+
+## Security and Requirements
+
+| Item | Details |
+| :--- | :--- |
+| **Supported OS** | Windows 10 / 11 (x64) — WebView2 installs automatically if missing |
+| **Installer Size** | ~5.4 MB (per-user NSIS, no Administrator rights required) |
+| **Update Integrity** | Every update includes a `.sig` verified via `minisign` against the bundled public key before launching |
+| **Data & Privacy** | Zero ads, zero accounts, zero tracking — downloads & settings stay locally in SQLite |
 
 ---
 
@@ -110,27 +125,27 @@
 
 <details>
 <summary><strong>Why does Windows SmartScreen show "Windows protected your PC"?</strong></summary>
-VoltGet is an independent desktop app and does not yet carry a paid Windows EV code-signing certificate. Click <strong>More info → Run anyway</strong> on first install. All in-app updates are cryptographically verified with <code>minisign</code> against our bundled public key before launching.
+VoltGet is an independent desktop app and does not yet carry a paid Windows EV code-signing certificate. Click <strong>More info → Run anyway</strong> on first install. All in-app updates are cryptographically verified with <code>minisign</code> before launching.
 </details>
 
 <details>
 <summary><strong>How do updates work?</strong></summary>
-VoltGet checks for new releases automatically on startup and notifies you with a toast — clicking it opens the About dialog so you can confirm before downloading. Updates download across 8 parallel connections, verify their digital signature, and install in-app without opening a browser.
+VoltGet checks automatically on startup and shows a toast — clicking it opens the About dialog so you can confirm before downloading. Updates download across 8 parallel connections, verify their digital signature, and install in-app without opening a browser.
 </details>
 
 <details>
-<summary><strong>Where is the browser extension? Do I need to download it separately?</strong></summary>
-No separate download is needed. The extension ships inside VoltGet's installation folder. You can open that folder and replay the embedded setup video anytime from <strong>Settings → Extensions</strong>.
+<summary><strong>Do I need to download the browser extension separately?</strong></summary>
+No. It is bundled inside VoltGet's install folder. Open the folder and replay the embedded video guide anytime from <strong>Settings → Extensions</strong>.
 </details>
 
 <details>
 <summary><strong>Does VoltGet work on macOS or Linux?</strong></summary>
-Only <strong>Windows 10 / 11 (x64)</strong> installers are published here right now.
+Only <strong>Windows 10 / 11 (x64)</strong> installers are published right now.
 </details>
 
 <details>
-<summary><strong>Does VoltGet have ads, accounts, or trials?</strong></summary>
-No — VoltGet is free to use with no sign-up, no trial timer, and no ads.
+<summary><strong>Is it really free with no ads or trial?</strong></summary>
+Yes — no sign-up, no trial timer, and no ads.
 </details>
 
 ---

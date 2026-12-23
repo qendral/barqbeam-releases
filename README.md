@@ -10,17 +10,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="https://img.shields.io/github/v/release/qendral/voltget-releases?color=2563eb&label=latest%20release&style=flat-square" alt="Latest Release" /></a>
-  <a href="https://github.com/qendral/voltget-releases/releases"><img src="https://img.shields.io/github/downloads/qendral/voltget-releases/total?color=0ea5e9&label=downloads&style=flat-square" alt="Total Downloads" /></a>
-  <img src="https://img.shields.io/badge/platform-Windows%2010%2F11%20(x64)-1e3a8a?style=flat-square" alt="Windows 10/11 x64" />
-  <img src="https://img.shields.io/badge/installer-5.4%20MB-0284c7?style=flat-square" alt="5.4 MB Installer" />
-  <img src="https://img.shields.io/badge/engine-Rust%20%2B%20Tauri%20v2-0f172a?style=flat-square" alt="Rust + Tauri v2" />
+  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/latest-release.svg" alt="Latest Release" /></a>
+  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/downloads.svg" alt="Total Downloads" /></a>
+  <img src="screenshots/badges/platform.svg" alt="Windows 10/11 x64" />
+  <img src="screenshots/badges/installer.svg" alt="5.4 MB Installer" />
+  <img src="screenshots/badges/engine.svg" alt="Rust + Tauri v2" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="https://img.shields.io/badge/Download%20for%20Windows%20x64-2563EB?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows x64" height="40" /></a>
+  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/btn-download.svg" alt="Download for Windows x64" height="40" /></a>
   &nbsp;
-  <a href="https://youtu.be/tR4X2Kdfq98"><img src="https://img.shields.io/badge/Watch%20Setup%20Guide-0F172A?style=for-the-badge&logo=youtube&logoColor=38BDF8" alt="Watch Setup Guide" height="40" /></a>
+  <a href="https://youtu.be/tR4X2Kdfq98"><img src="screenshots/badges/btn-video.svg" alt="Watch Setup Guide" height="40" /></a>
 </p>
 
 <p align="center">

@@ -14,9 +14,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/v4/latest-release.svg" alt="Latest Release" /></a><br />
+  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/v5/latest-release.svg" alt="Latest Release" /></a><br />
   <sub><i>Latest Release</i></sub><br /><br />
-  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/v4/downloads.svg" alt="Total Downloads" /></a><br />
+  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/v5/downloads.svg" alt="Total Downloads" /></a><br />
   <sub><i>Total Downloads</i></sub><br /><br />
   <img src="screenshots/badges/v2/platform.svg" alt="Windows 10/11 (x64)" /><br />
   <sub><i>Windows 10/11 x64</i></sub><br /><br />
@@ -49,7 +49,7 @@
   <img src="screenshots/voltget-home.png" alt="VoltGet Main Interface" width="900" />
 </p>
 
-> New in [v1.0.4](https://github.com/qendral/voltget-releases/releases/tag/v1.0.4): Adaptive AIMD concurrency now scales across direct HTTP, YouTube, and HLS/DASH downloads up to your `default_segments` ceiling. Dual-track YouTube downloads now keep audio on resume, persist completed chunks, stream with 128 KB disk buffers, and show live segments in Details.
+> New in [v1.0.5](https://github.com/qendral/voltget-releases/releases/tag/v1.0.5): Windows WebView2 now runs with low-memory flags that drop open-window Task Manager RAM from 155 MB to 99 MB (-36%) and committed private RAM from 285 MB to 132 MB (-54%). Closing windows to the tray still unloads WebView2 completely.
 
 ---
 

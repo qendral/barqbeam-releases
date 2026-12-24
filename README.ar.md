@@ -16,9 +16,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/v4/latest-release.svg" alt="Latest Release" /></a><br />
+  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/v5/latest-release.svg" alt="Latest Release" /></a><br />
   <sub><i>أحدث إصدار</i></sub><br /><br />
-  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/v4/downloads.svg" alt="Total Downloads" /></a><br />
+  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/v5/downloads.svg" alt="Total Downloads" /></a><br />
   <sub><i>إجمالي التحميلات</i></sub><br /><br />
   <img src="screenshots/badges/v2/platform.svg" alt="Windows 10/11 (x64)" /><br />
   <sub><i>ويندوز 10 / 11 (64 بت)</i></sub><br /><br />
@@ -51,7 +51,7 @@
   <img src="screenshots/voltget-home.png" alt="الواجهة الرئيسية لبرنامج VoltGet" width="900" />
 </p>
 
-> جديد في [v1.0.4](https://github.com/qendral/voltget-releases/releases/tag/v1.0.4): أُضيف تحكّم تكيّفي (AIMD) لعدد الاتصالات عبر التحميلات المباشرة وYouTube وHLS/DASH حتى سقف الإعدادات. وتحافظ تحميلات YouTube الآن على مسار الصوت عند الاستكمال، وتستأنف الأجزاء المكتملة بذاكرة كتابة 128 KB، وتعرض الأجزاء الحية في Details.
+> جديد في [v1.0.5](https://github.com/qendral/voltget-releases/releases/tag/v1.0.5): يعمل WebView2 الآن على ويندوز بإعدادات توفير الذاكرة لخفض استهلاك النافذة المفتوحة في مدير المهام من 155 MB إلى 99 MB (-36%)، والذاكرة المحجوزة من 285 MB إلى 132 MB (-54%). ويُفرَّغ WebView2 بالكامل عند إغلاق النوافذ إلى شريط النظام.
 
 ---
 

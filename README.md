@@ -38,6 +38,7 @@
 
 <p align="center">
   <a href="#highlights">Highlights</a> ·
+  <a href="#architecture--origin">Architecture</a> ·
   <a href="#barqbeam-vs-idm">Comparison</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#quick-start">Quick Start</a> ·
@@ -68,6 +69,17 @@
 - Run shutdown, sleep, hibernate, or a custom command when a queue finishes. Wake BarqBeam silently in the background when links arrive.
 - Detect filenames from HTTP headers and MIME types, move finished files, and export or import your download list.
 - Switch between English, Arabic, Persian, and Simplified Chinese, with full RTL layout and an English/Arabic installer.
+
+---
+
+## Architecture & Origin
+
+BarqBeam originated as a fork of [DLMan](https://github.com/novincode/dlman) (Novin Code, MIT License), retaining its clean Tauri + React foundation while concentrating engineering work on four dedicated subsystems:
+
+- **Universal Highest-Quality Capture (MV3 Extension):** Early page hooks and stream sniffing across web players (YouTube, Reels/social feeds, embedded HTML5, HLS, and DASH players) to capture the highest available resolution and bitrate on any site — up to 4K/8K, never capped to low-res progressive streams — with automatic split video+audio pairing, HLS/playlist detection, a floating on-player quality/size picker, active cookie/header forwarding, and highlighted-text link extraction.
+- **Pure-Rust Media & Muxing Stack:** Native YouTube (SABR + automatic expired-link refresh on resume), HLS with AES-128 decryption, DASH, MEGA, and playlists, backed by built-in Rust MP4, WebM/EBML, and TS-to-MP4 muxers with zero FFmpeg, Python, or yt-dlp dependencies.
+- **Adaptive Multi-Segment Core:** 1–32 dynamic HTTP `Range` segments with work-stealing, direct-to-disk writes (no merge pause), and automatic stall recovery.
+- **Windows-Native Footprint & Update Security:** 5.46 MB per-user installer, automatic WebView2 idle memory trimming (~6–12 MB idle), an optional native Win32 progress window, full Arabic/RTL support, and 8-connection in-app updates verified with `minisign`.
 
 ---
 

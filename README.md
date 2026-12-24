@@ -14,9 +14,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/v2/latest-release.svg" alt="Latest Release" /></a><br />
+  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/v3/latest-release.svg" alt="Latest Release" /></a><br />
   <sub><i>Latest Release</i></sub><br /><br />
-  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/v2/downloads.svg" alt="Total Downloads" /></a><br />
+  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/v3/downloads.svg" alt="Total Downloads" /></a><br />
   <sub><i>Total Downloads</i></sub><br /><br />
   <img src="screenshots/badges/v2/platform.svg" alt="Windows 10/11 (x64)" /><br />
   <sub><i>Windows 10/11 x64</i></sub><br /><br />
@@ -49,7 +49,7 @@
   <img src="screenshots/voltget-home.png" alt="VoltGet Main Interface" width="900" />
 </p>
 
-> New in [v1.0.2](https://github.com/qendral/voltget-releases/releases/tag/v1.0.2): Updates now download inside the app across 8 connections with `minisign` verification. This release also adds a compact Welcome Guide with the setup video, live segment progress in Details, up to 32 segments, and a new blue icon.
+> New in [v1.0.3](https://github.com/qendral/voltget-releases/releases/tag/v1.0.3): Expired direct YouTube links now refresh automatically when you resume, retry, or hit HTTP 403 mid-download. VoltGet checks `itag`, `clen`, and `lmt` before resuming, so partial downloads stay intact.
 
 ---
 

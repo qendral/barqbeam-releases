@@ -16,9 +16,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/v6/latest-release.svg" alt="Latest Release" /></a><br />
+  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/v7/latest-release.svg" alt="Latest Release" /></a><br />
   <sub><i>أحدث إصدار</i></sub><br /><br />
-  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/v6/downloads.svg" alt="Total Downloads" /></a><br />
+  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/v7/downloads.svg" alt="Total Downloads" /></a><br />
   <sub><i>إجمالي التحميلات</i></sub><br /><br />
   <img src="screenshots/badges/v2/platform.svg" alt="Windows 10/11 (x64)" /><br />
   <sub><i>ويندوز 10 / 11 (64 بت)</i></sub><br /><br />
@@ -51,7 +51,7 @@
   <img src="screenshots/voltget-home.png" alt="الواجهة الرئيسية لبرنامج VoltGet" width="900" />
 </p>
 
-> جديد في [v1.0.6](https://github.com/qendral/voltget-releases/releases/tag/v1.0.6): أُضيف خيار نافذة تحميل خفيفة أصلية (Win32) في الإعدادات (معطّل افتراضياً). فعّله لمتابعة التحميلات والأسماء العربية وجدول الأجزاء الحي دون تشغيل WebView2.
+> جديد في [v1.0.7](https://github.com/qendral/voltget-releases/releases/tag/v1.0.7): أُزيل تمويه خلفية النوافذ وأُعيد تفعيل تسريع الرسوميات (GPU) في WebView2 لتنقل سلس داخل الإعدادات. ويمكن تفعيل نافذة Win32 الخفيفة من الإعدادات لأقل استهلاك للذاكرة.
 
 ---
 

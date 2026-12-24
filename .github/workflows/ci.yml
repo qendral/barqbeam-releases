@@ -28,26 +28,23 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 9
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
+      - name: Install JS dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Build browser extension
+        run: pnpm --dir apps/extension build
+
+      - name: Build desktop frontend
+        run: pnpm --dir apps/desktop build
+
       - name: Test barqbeam-core
         run: cargo test -p barqbeam-core --lib
 
       - name: Check Rust workspace
         run: cargo check --workspace
-
-      - name: Build browser extension
-        run: |
-          pnpm --dir apps/extension install --frozen-lockfile || pnpm --dir apps/extension install
-          pnpm --dir apps/extension build
-
-      - name: Typecheck desktop frontend
-        run: |
-          pnpm --dir apps/desktop install --frozen-lockfile || pnpm --dir apps/desktop install
-          npx --prefix apps/desktop tsc --noEmit

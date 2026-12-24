@@ -14,14 +14,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/v5/latest-release.svg" alt="Latest Release" /></a><br />
+  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/v6/latest-release.svg" alt="Latest Release" /></a><br />
   <sub><i>Latest Release</i></sub><br /><br />
-  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/v5/downloads.svg" alt="Total Downloads" /></a><br />
+  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/v6/downloads.svg" alt="Total Downloads" /></a><br />
   <sub><i>Total Downloads</i></sub><br /><br />
   <img src="screenshots/badges/v2/platform.svg" alt="Windows 10/11 (x64)" /><br />
   <sub><i>Windows 10/11 x64</i></sub><br /><br />
-  <img src="screenshots/badges/v2/installer.svg" alt="5.4 MB Installer" /><br />
-  <sub><i>5.4 MB Installer</i></sub><br /><br />
+  <img src="screenshots/badges/v6/installer.svg" alt="5.5 MB Installer" /><br />
+  <sub><i>5.5 MB Installer</i></sub><br /><br />
   <img src="screenshots/badges/v2/engine.svg" alt="Rust + Tauri v2" /><br />
   <sub><i>Rust + Tauri v2</i></sub>
 </p>
@@ -49,7 +49,7 @@
   <img src="screenshots/voltget-home.png" alt="VoltGet Main Interface" width="900" />
 </p>
 
-> New in [v1.0.5](https://github.com/qendral/voltget-releases/releases/tag/v1.0.5): Windows WebView2 now runs with low-memory flags that drop open-window Task Manager RAM from 155 MB to 99 MB (-36%) and committed private RAM from 285 MB to 132 MB (-54%). Closing windows to the tray still unloads WebView2 completely.
+> New in [v1.0.6](https://github.com/qendral/voltget-releases/releases/tag/v1.0.6): Settings now includes an optional native Win32 progress popup (off by default). Enable it to track downloads, Arabic titles, and live segments without WebView2 overhead.
 
 ---
 
@@ -63,7 +63,7 @@
 - Toggle the extension per site when you prefer your browser's own downloader.
 - Paste or drag web selections that hide addresses behind link text; VoltGet pulls out the real URLs for you.
 - Open Details to inspect a live segmented progress bar and per-segment status table.
-- Download with a 5.4 MB installer and a ~10 MB Rust core in Task Manager. Close the window to unload WebView2 while downloads continue in the system tray.
+- Download with a 5.5 MB installer and a ~10 MB Rust core in Task Manager. Close the window to unload WebView2 while downloads continue in the system tray.
 - Check for updates at startup, confirm before downloading, and install inside the app. Updates fetch across 8 connections and pass `minisign` verification before launch.
 - Run shutdown, sleep, hibernate, or a custom command when a queue finishes. Wake VoltGet silently in the background when links arrive.
 - Detect filenames from HTTP headers and MIME types, move finished files, and export or import your download list.
@@ -76,7 +76,7 @@
 | Feature | VoltGet | IDM | Typical Electron Managers |
 | :--- | :---: | :---: | :---: |
 | Price and ads | Free, no ads, no trial | Paid after 30-day trial | Varies |
-| Installer size | 5.4 MB | ~12 MB | 80 to 150 MB |
+| Installer size | 5.5 MB | ~12 MB | 80 to 150 MB |
 | Core engine | Native Rust, tray-first | Native C++ | Node / Chromium |
 | Parallel segments | 1 to 32, work-stealing | Up to 32 | Varies |
 | YouTube / HLS / DASH muxing | Built-in, no FFmpeg | Basic browser capture | Usually needs yt-dlp + FFmpeg |
@@ -116,7 +116,7 @@
 | Item | Details |
 | :--- | :--- |
 | Supported OS | Windows 10 / 11 (x64). WebView2 installs automatically if missing. |
-| Installer size | ~5.4 MB per-user NSIS setup, no admin rights required. |
+| Installer size | ~5.5 MB per-user NSIS setup, no admin rights required. |
 | Update integrity | Every release ships with a `.sig` file verified via `minisign` against the bundled public key before launch. |
 | Data and privacy | No ads, no accounts, and no telemetry. Downloads and settings stay locally in SQLite. |
 

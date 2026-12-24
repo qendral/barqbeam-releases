@@ -16,14 +16,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/v5/latest-release.svg" alt="Latest Release" /></a><br />
+  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/v6/latest-release.svg" alt="Latest Release" /></a><br />
   <sub><i>أحدث إصدار</i></sub><br /><br />
-  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/v5/downloads.svg" alt="Total Downloads" /></a><br />
+  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/v6/downloads.svg" alt="Total Downloads" /></a><br />
   <sub><i>إجمالي التحميلات</i></sub><br /><br />
   <img src="screenshots/badges/v2/platform.svg" alt="Windows 10/11 (x64)" /><br />
   <sub><i>ويندوز 10 / 11 (64 بت)</i></sub><br /><br />
-  <img src="screenshots/badges/v2/installer.svg" alt="5.4 MB Installer" /><br />
-  <sub><i>حجم المثبّت 5.4 MB</i></sub><br /><br />
+  <img src="screenshots/badges/v6/installer.svg" alt="5.5 MB Installer" /><br />
+  <sub><i>حجم المثبّت 5.5 MB</i></sub><br /><br />
   <img src="screenshots/badges/v2/engine.svg" alt="Rust + Tauri v2" /><br />
   <sub><i>Rust + Tauri v2</i></sub>
 </p>
@@ -51,7 +51,7 @@
   <img src="screenshots/voltget-home.png" alt="الواجهة الرئيسية لبرنامج VoltGet" width="900" />
 </p>
 
-> جديد في [v1.0.5](https://github.com/qendral/voltget-releases/releases/tag/v1.0.5): يعمل WebView2 الآن على ويندوز بإعدادات توفير الذاكرة لخفض استهلاك النافذة المفتوحة في مدير المهام من 155 MB إلى 99 MB (-36%)، والذاكرة المحجوزة من 285 MB إلى 132 MB (-54%). ويُفرَّغ WebView2 بالكامل عند إغلاق النوافذ إلى شريط النظام.
+> جديد في [v1.0.6](https://github.com/qendral/voltget-releases/releases/tag/v1.0.6): أُضيف خيار نافذة تحميل خفيفة أصلية (Win32) في الإعدادات (معطّل افتراضياً). فعّله لمتابعة التحميلات والأسماء العربية وجدول الأجزاء الحي دون تشغيل WebView2.
 
 ---
 
@@ -65,7 +65,7 @@
 - عطّل الإضافة أو فعّلها لكل موقع على حدة متى فضّلت محمّل المتصفح الافتراضي.
 - الصق أو اسحب نصوصاً من صفحات الويب تخفي الروابط خلف أسماء الملفات، وسيستخرج VoltGet الروابط الفعلية تلقائياً.
 - افتح Details لمتابعة شريط الأجزاء الحي وجدول يوضح حالة كل جزء أثناء التحميل.
-- حمّل ملفاتك بمثبّت حجمه 5.4 MB ومحرك Rust يستهلك قرابة 10 MB من الذاكرة في مدير المهام. أغلق النافذة لتفريغ WebView2 بينما يستمر التحميل في شريط النظام.
+- حمّل ملفاتك بمثبّت حجمه 5.5 MB ومحرك Rust يستهلك قرابة 10 MB من الذاكرة في مدير المهام. أغلق النافذة لتفريغ WebView2 بينما يستمر التحميل في شريط النظام.
 - افحص التحديثات عند التشغيل، وأكّد التحميل قبل بدئه، وثبّتها داخل البرنامج. ينزّل البرنامج التحديث عبر 8 اتصالات ويتحقق من توقيع `minisign` قبل تشغيل المثبّت.
 - نفّذ إيقاف الجهاز أو سكونه أو إسباته أو أمراً مخصّصاً بعد انتهاء قائمة التحميل. ويُفعَّل VoltGet بصمت في الخلفية عند وصول الروابط.
 - اقرأ أسماء الملفات من ترويسات HTTP وMIME، وانقل الملفات المكتملة، وصدّر قائمة التحميلات أو استوردها.
@@ -78,7 +78,7 @@
 | الميزة | VoltGet | IDM | برامج Electron المعتادة |
 | :--- | :---: | :---: | :---: |
 | السعر والإعلانات | مجاني، بلا إعلانات أو فترة تجريبية | مدفوع بعد 30 يوماً | يختلف |
-| حجم المثبّت | 5.4 MB | ~12 MB | 80 إلى 150 MB |
+| حجم المثبّت | 5.5 MB | ~12 MB | 80 إلى 150 MB |
 | المحرك الأساسي | Rust أصلي (يعمل في الخلفية) | C++ أصلي | Node / Chromium |
 | الأجزاء المتوازية | من 1 إلى 32 مع توزيع تلقائي | حتى 32 | يختلف |
 | دمج YouTube / HLS / DASH | مدمج دون FFmpeg | التقاط أساسي من المتصفح | يحتاج غالباً إلى yt-dlp وFFmpeg |
@@ -118,7 +118,7 @@
 | البند | التفاصيل |
 | :--- | :--- |
 | نظام التشغيل | ويندوز 10 / 11 (64 بت). يثبّت WebView2 تلقائياً إن لم يكن متوفراً. |
-| حجم المثبّت | ~5.4 MB بنظام NSIS لكل مستخدم، دون صلاحيات مدير. |
+| حجم المثبّت | ~5.5 MB بنظام NSIS لكل مستخدم، دون صلاحيات مدير. |
 | سلامة التحديثات | يُرفق كل إصدار بملف `.sig` يُتحقّق منه بمفتاح `minisign` العام المدمج قبل تشغيل المثبّت. |
 | البيانات والخصوصية | بلا إعلانات أو حسابات أو تتبّع. تُحفظ التحميلات والإعدادات محلياً في SQLite. |
 

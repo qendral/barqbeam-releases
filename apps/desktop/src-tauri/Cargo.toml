@@ -1,0 +1,58 @@
+[package]
+name = "barqbeam-desktop"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "BarqBeam Desktop Application"
+
+[build-dependencies]
+tauri-build = { workspace = true, features = [] }
+
+[dependencies]
+barqbeam-core = { workspace = true }
+barqbeam-types = { workspace = true }
+
+tauri = { workspace = true, features = ["tray-icon", "image-png"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-shell = "2"
+tauri-plugin-process = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-deep-link = "2"
+tauri-plugin-updater = "2"
+# tauri-plugin-drag = "2" # DISABLED: Causes crash on macOS "Rust cannot catch foreign exceptions"
+
+tokio = { workspace = true }
+reqwest = { workspace = true }
+minisign-verify = "0.2"
+base64 = "0.22"
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+uuid = { workspace = true }
+directories = { workspace = true }
+urlencoding = "2"
+
+# Browser extension integration server
+axum = { version = "0.7", features = ["ws"] }
+tower-http = { version = "0.5", features = ["cors"] }
+futures-util = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.38"
+windows-core = "0.61"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+devtools = ["tauri/devtools"]
+
+[lib]
+name = "barqbeam_desktop_lib"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "barqbeam-desktop"
+path = "src/main.rs"

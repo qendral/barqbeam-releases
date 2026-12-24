@@ -1,0 +1,75 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Dependencies
+node_modules
+.pnpm-store
+
+# Build outputs
+dist
+dist-ssr
+*.local
+target
+out
+
+# Tauri
+apps/desktop/src-tauri/target
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+*~
+
+# Rust
+**/*.rs.bk
+# Cargo.lock is intentionally committed: this workspace builds release
+# binaries (the Tauri desktop app + CLI), so we want fully reproducible CI
+# builds. Without the lockfile, CI floats transitive deps to the latest
+# semver-compatible versions, which broke the v1.11.1 release when `time`
+# 0.3.52 stopped compiling against `cookie` 0.18.1.
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Testing
+coverage
+.nyc_output
+
+# Misc
+*.pem
+.turbo
+*.tsbuildinfo
+
+# Extension build artifacts
+apps/extension/.wxt
+apps/extension/dist
+apps/extension/*.zip
+
+# VoltGet installer artifacts (published via GitHub Releases, not committed)
+*-Setup.exe
+*-setup.exe
+*.sig
+*.msi
+
+# Local scratch/session files
+.cloud-attachments/
+.freebuff/
+HANDOFF.md

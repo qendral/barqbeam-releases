@@ -49,7 +49,7 @@
   <img src="screenshots/voltget-home.png" alt="BarqBeam Main Interface" width="900" />
 </p>
 
-> New in [v1.1.0](https://github.com/qendral/barqbeam-releases/releases/tag/v1.1.0): VoltGet is now BarqBeam. Upgrades migrate your existing download history, queues, and settings automatically with the same Rust engine and low idle memory footprint.
+> New in [v1.1.0](https://github.com/qendral/barqbeam-releases/releases/tag/v1.1.0): VoltGet is now BarqBeam and is open source under the [MIT License](LICENSE). Upgrades migrate your existing download history, queues, and settings automatically.
 
 ---
 
@@ -118,6 +118,7 @@
 | Supported OS | Windows 10 / 11 (x64). WebView2 installs automatically if missing. |
 | Installer size | ~5.5 MB per-user NSIS setup, no admin rights required. |
 | Update integrity | Every release ships with a `.sig` file verified via `minisign` against the bundled public key before launch. |
+| License | Open source under the [MIT License](LICENSE). |
 | Data and privacy | No ads, no accounts, and no telemetry. Downloads and settings stay locally in SQLite. |
 
 ---
@@ -145,12 +146,12 @@ Not yet. Only Windows 10 / 11 (x64) installers are published right now.
 </details>
 
 <details>
-<summary>Is it free, with no ads or trial timer?</summary>
-Yes. No account, no trial expiration, and no ads.
+<summary>Is it free and open source?</summary>
+Yes. BarqBeam is open source under the <a href="LICENSE">MIT License</a>, with no ads, no account, and no trial timer.
 </details>
 
 ---
 
 <p align="center">
-  <sub>© 2026 BarqBeam · qendral</sub>
+  <sub>© 2026 BarqBeam · qendral · MIT License</sub>
 </p>

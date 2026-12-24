@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { usePopupStore } from '../store';
 import type { DetectedMedia, MediaDownloadRequest } from '@/lib/media-types';
-import { Download, Settings, Film, Check } from 'lucide-react';
+import {
+  DownloadMinimalisticIcon as Download,
+  SettingsMinimalisticIcon as Settings,
+  ClapperboardPlayIcon as Film,
+  CheckCircleIcon as Check,
+} from '@solar-icons/react/linear';
 
 function displayTitle(media: DetectedMedia): string {
   if (media.page_title?.trim()) return media.page_title.trim();
@@ -46,17 +51,20 @@ export function TabMediaList() {
   }
 
   return (
-    <div className="bg-card rounded-lg border p-2.5 flex flex-col gap-2">
+    <div className="bg-card rounded-2xl border p-3 flex flex-col gap-2.5 shadow-sm">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
-          <Film className="w-4 h-4 text-primary" />
-          <span className="text-xs font-semibold">
-            Detected Media ({tabMedia.length})
-          </span>
+        <div className="flex items-center gap-2">
+          <div className="w-6 h-6 rounded-lg bg-primary/15 flex items-center justify-center">
+            <Film className="w-3.5 h-3.5 text-primary" />
+          </div>
+          <span className="text-xs font-semibold">Detected Media</span>
         </div>
+        <span className="text-[10px] tabular-nums font-medium px-2 py-0.5 rounded-full bg-primary/15 text-primary">
+          {tabMedia.length}
+        </span>
       </div>
 
-      <div className="max-h-48 overflow-y-auto space-y-2 pr-0.5">
+      <div className="max-h-52 overflow-y-auto space-y-2 pe-0.5">
         {tabMedia.map((media) => (
           <TabMediaRow key={media.id} media={media} />
         ))}
@@ -103,7 +111,7 @@ function TabMediaRow({ media }: { media: DetectedMedia }) {
   };
 
   return (
-    <div className="rounded-md border bg-background/60 p-2 flex flex-col gap-1.5">
+    <div className="rounded-xl border border-border/70 bg-background/70 p-2.5 flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <span
           dir="auto"
@@ -112,7 +120,7 @@ function TabMediaRow({ media }: { media: DetectedMedia }) {
         >
           {displayTitle(media)}
         </span>
-        <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded bg-primary/15 text-primary shrink-0">
+        <span className="px-2 py-0.5 text-[10px] font-semibold tabular-nums rounded-full bg-primary/15 text-primary shrink-0">
           {protocolBadge(media)}
         </span>
       </div>
@@ -122,7 +130,7 @@ function TabMediaRow({ media }: { media: DetectedMedia }) {
           <select
             value={selectedIdx}
             onChange={(e) => setSelectedIdx(Number(e.target.value))}
-            className="flex-1 min-w-0 h-7 px-1.5 text-[11px] rounded border bg-background text-foreground"
+            className="flex-1 min-w-0 h-8 px-2.5 text-[11px] rounded-xl border border-border/70 bg-card text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
           >
             {media.variants.map((v, idx) => (
               <option key={`${v.url}:${idx}`} value={idx}>
@@ -131,7 +139,7 @@ function TabMediaRow({ media }: { media: DetectedMedia }) {
             ))}
           </select>
         ) : (
-          <span className="flex-1 min-w-0 text-[11px] text-muted-foreground truncate">
+          <span className="flex-1 min-w-0 text-[11px] text-muted-foreground truncate px-1">
             {media.variants[0]?.label || media.mime_type || media.protocol.toUpperCase()}
           </span>
         )}
@@ -140,7 +148,7 @@ function TabMediaRow({ media }: { media: DetectedMedia }) {
           type="button"
           disabled={status === 'sending'}
           onClick={() => handleTrigger(false)}
-          className="h-7 px-2 rounded bg-primary text-primary-foreground hover:bg-primary/90 text-[11px] font-medium inline-flex items-center gap-1 shrink-0 disabled:opacity-50"
+          className="h-8 px-3 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 text-[11px] font-medium inline-flex items-center gap-1 shrink-0 transition-colors disabled:opacity-50"
           title="Open download confirmation dialog in BarqBeam"
         >
           {status === 'sent' ? (
@@ -160,7 +168,7 @@ function TabMediaRow({ media }: { media: DetectedMedia }) {
           type="button"
           disabled={status === 'sending'}
           onClick={() => handleTrigger(false)}
-          className="h-7 w-7 rounded border bg-background hover:bg-muted inline-flex items-center justify-center shrink-0 disabled:opacity-50"
+          className="h-8 w-8 rounded-full border border-border/70 bg-card hover:bg-muted inline-flex items-center justify-center shrink-0 transition-colors disabled:opacity-50"
           title="Save As & Options"
         >
           <Settings className="w-3.5 h-3.5 text-muted-foreground" />

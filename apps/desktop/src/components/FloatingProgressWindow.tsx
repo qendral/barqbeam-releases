@@ -296,7 +296,9 @@ export function FloatingProgressWindow({
     const pollTimer = window.setInterval(() => {
       if (disposed) return;
       const st = statusRef.current;
-      if (st === 'completed' || st === 'cancelled') return;
+      // Only poll as a safety net while actively transferring; paused/failed/queued/completed
+      // downloads stay event-driven so idle popup windows let OS trim RAM down cleanly.
+      if (st !== 'downloading' && st !== 'pending') return;
       if (Date.now() - lastEventAtRef.current >= 1500) {
         loadInitial();
       }
@@ -344,16 +346,16 @@ export function FloatingProgressWindow({
   const nameExt = hasSplitExt ? rawName.slice(dotIdx) : '';
 
   return (
-    <div className="h-screen w-screen flex flex-col justify-between bg-slate-950 text-slate-100 p-4 select-none overflow-hidden">
+    <div className="h-screen w-screen flex flex-col justify-between bg-background text-foreground p-4 select-none overflow-hidden border border-border/80">
       <div className="space-y-2">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-blue-400">
+        <div data-tauri-drag-region className="flex items-start justify-between gap-2 cursor-move">
+          <div data-tauri-drag-region className="min-w-0 flex-1">
+            <div data-tauri-drag-region className="text-[11px] font-semibold uppercase tracking-wider text-blue-400 pointer-events-none">
               BarqBeam
             </div>
             <div
               dir="ltr"
-              className="text-sm font-semibold text-slate-100 mt-0.5 flex items-baseline min-w-0"
+              className="text-sm font-semibold text-slate-100 mt-0.5 flex items-baseline min-w-0 pointer-events-none"
               title={rawName || downloadId}
             >
               {rawName ? (
@@ -377,7 +379,7 @@ export function FloatingProgressWindow({
             </div>
           </div>
           <span
-            className={`px-2 py-0.5 text-[11px] font-semibold uppercase rounded border shrink-0 ${statusBadgeClass}`}
+            className={`px-2 py-0.5 text-[11px] font-semibold uppercase rounded border shrink-0 pointer-events-none ${statusBadgeClass}`}
           >
             {status.replace('_', ' ')}
           </span>

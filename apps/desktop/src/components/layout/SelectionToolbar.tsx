@@ -4,15 +4,15 @@ import { invoke } from '@tauri-apps/api/core';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import {
-  Play,
-  Pause,
-  Square,
-  Trash2,
-  X,
-  RefreshCw,
-  ListTodo,
-  CheckSquare,
-} from 'lucide-react';
+  PlayIcon as Play,
+  PauseIcon as Pause,
+  StopIcon as Square,
+  TrashBinTrashIcon as Trash2,
+  CloseIcon as X,
+  RestartIcon as RefreshCw,
+  ChecklistMinimalisticIcon as ListTodo,
+  CheckSquareIcon as CheckSquare,
+} from '@solar-icons/react/linear';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -169,11 +169,11 @@ export function SelectionToolbar({ className }: SelectionToolbarProps) {
           exit={{ height: 0, opacity: 0 }}
           transition={{ duration: 0.2 }}
           className={cn(
-            'overflow-hidden border-b bg-primary/5',
+            'overflow-hidden mx-3 mt-2.5 rounded-xl border border-primary/25 bg-primary/10',
             className
           )}
         >
-          <div className="flex items-center gap-1 px-2 py-1.5">
+          <div className="flex items-center gap-1 px-2.5 py-1.5">
             {/* Selection count */}
             <div className="flex items-center gap-2 px-2">
               <CheckSquare className="h-4 w-4 text-primary" />

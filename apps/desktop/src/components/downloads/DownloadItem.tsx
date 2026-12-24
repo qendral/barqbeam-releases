@@ -5,28 +5,28 @@ import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import {
   FileIcon,
-  CheckCircle2,
-  XCircle,
-  Pause,
-  Play,
-  Clock,
-  MoreHorizontal,
-  FolderOpen,
-  Trash2,
-  ExternalLink,
-  Info,
-  Copy,
-  RefreshCw,
-  AlertTriangle,
-  Link2,
-  Square,
-  ListTodo,
-  ChevronDown,
-  ChevronRight,
-  Gauge,
-  Zap,
-  CheckSquare,
-} from "lucide-react";
+  CheckCircleIcon as CheckCircle2,
+  CloseCircleIcon as XCircle,
+  PauseIcon as Pause,
+  PlayIcon as Play,
+  ClockCircleIcon as Clock,
+  MenuDotsIcon as MoreHorizontal,
+  FolderOpenIcon as FolderOpen,
+  TrashBinTrashIcon as Trash2,
+  SquareTopDownIcon as ExternalLink,
+  InfoCircleIcon as Info,
+  CopyIcon as Copy,
+  RestartIcon as RefreshCw,
+  DangerTriangleIcon as AlertTriangle,
+  LinkIcon as Link2,
+  StopIcon as Square,
+  ChecklistMinimalisticIcon as ListTodo,
+  AltArrowDownIcon as ChevronDown,
+  AltArrowRightIcon as ChevronRight,
+  SpeedometerMaxIcon as Gauge,
+  BoltIcon as Zap,
+  CheckSquareIcon as CheckSquare,
+} from "@solar-icons/react/linear";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -294,7 +294,7 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 shrink-0 text-yellow-500 hover:text-yellow-600 hover:bg-yellow-100 dark:hover:bg-yellow-900/20"
+            className="h-8 w-8 rounded-full shrink-0 text-amber-500 hover:text-amber-500 hover:bg-amber-500/15"
             onClick={handlePause}
             title={t('common.pause')}
           >
@@ -306,7 +306,7 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 shrink-0 text-green-500 hover:text-green-600 hover:bg-green-100 dark:hover:bg-green-900/20"
+            className="h-8 w-8 rounded-full shrink-0 text-emerald-500 hover:text-emerald-500 hover:bg-emerald-500/15"
             onClick={handleResume}
             title={t('common.resume')}
           >
@@ -318,7 +318,7 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 shrink-0 text-primary hover:bg-primary/10"
+            className="h-8 w-8 rounded-full shrink-0 text-primary hover:bg-primary/15"
             onClick={handleRedownload}
             title={t('common.retry')}
           >
@@ -334,7 +334,7 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 shrink-0 text-amber-500 hover:text-amber-600 hover:bg-amber-500/10"
+              className="h-8 w-8 rounded-full shrink-0 text-amber-500 hover:text-amber-500 hover:bg-amber-500/15"
               onClick={handleResume}
               title={t('common.resume')}
             >
@@ -346,7 +346,7 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 shrink-0 text-amber-500 hover:text-amber-600 hover:bg-amber-500/10"
+            className="h-8 w-8 rounded-full shrink-0 text-amber-500 hover:text-amber-500 hover:bg-amber-500/15"
             onClick={() => {
               setOpenInfoInRefreshMode(true);
               setShowInfoDialog(true);
@@ -362,7 +362,7 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 shrink-0 text-primary hover:bg-primary/10"
+            className="h-8 w-8 rounded-full shrink-0 text-primary hover:bg-primary/15"
             onClick={handleRedownload}
             title={t('downloadItem.redownload')}
           >
@@ -374,7 +374,7 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+            className="h-8 w-8 rounded-full shrink-0 text-muted-foreground hover:text-foreground hover:bg-muted"
             onClick={handleOpenFolder}
             title={t('categories.openFolder')}
           >
@@ -387,7 +387,7 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8 shrink-0 text-green-500 hover:text-green-600 hover:bg-green-100 dark:hover:bg-green-900/20"
+            className="h-8 w-8 rounded-full shrink-0 text-emerald-500 hover:text-emerald-500 hover:bg-emerald-500/15"
             onClick={handleResume}
             title={t('common.start')}
           >
@@ -413,11 +413,11 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
         {download.status === "completed" && (
           <>
             <MenuItem onClick={handleOpenFile}>
-              <ExternalLink className="h-4 w-4 mr-2" />
+              <ExternalLink className="h-4 w-4 me-2" />
               {t('downloadItem.openFile')}
             </MenuItem>
             <MenuItem onClick={handleOpenFolder}>
-              <FolderOpen className="h-4 w-4 mr-2" />
+              <FolderOpen className="h-4 w-4 me-2" />
               {t('categories.openFolder')}
             </MenuItem>
             <MenuSeparator />
@@ -426,21 +426,21 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
 
         {download.status === "downloading" && (
           <MenuItem onClick={handlePause}>
-            <Pause className="h-4 w-4 mr-2" />
+            <Pause className="h-4 w-4 me-2" />
             {t('common.pause')}
           </MenuItem>
         )}
 
         {download.status === "paused" && (
           <MenuItem onClick={handleResume}>
-            <Play className="h-4 w-4 mr-2" />
+            <Play className="h-4 w-4 me-2" />
             {t('common.resume')}
           </MenuItem>
         )}
 
         {download.status === "failed" && (
           <MenuItem onClick={handleRedownload}>
-            <RefreshCw className="h-4 w-4 mr-2" />
+            <RefreshCw className="h-4 w-4 me-2" />
             {t('downloadItem.retryDownload')}
           </MenuItem>
         )}
@@ -454,28 +454,28 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
               setShowInfoDialog(true);
             }}
           >
-            <Link2 className="h-4 w-4 mr-2" />
+            <Link2 className="h-4 w-4 me-2" />
             {t('downloadItem.refreshAddress')}
           </MenuItem>
         )}
 
         {download.status === "cancelled" && (
           <MenuItem onClick={handleRedownload}>
-            <RefreshCw className="h-4 w-4 mr-2" />
+            <RefreshCw className="h-4 w-4 me-2" />
             {t('downloadItem.redownload')}
           </MenuItem>
         )}
 
         {(download.status === "downloading" || download.status === "paused") && (
           <MenuItem onClick={handleCancel}>
-            <Square className="h-4 w-4 mr-2" />
+            <Square className="h-4 w-4 me-2" />
             {t('downloadItem.stopDownload')}
           </MenuItem>
         )}
 
         {(download.status === "queued" || download.status === "pending") && (
           <MenuItem onClick={handleResume}>
-            <Play className="h-4 w-4 mr-2" />
+            <Play className="h-4 w-4 me-2" />
             {t('downloadItem.startNow')}
           </MenuItem>
         )}
@@ -484,20 +484,20 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
 
         {/* Info */}
         <MenuItem onClick={handleShowInfo}>
-          <Info className="h-4 w-4 mr-2" />
+          <Info className="h-4 w-4 me-2" />
           {t('downloadItem.showInfo')}
         </MenuItem>
 
         {/* Copy URL */}
         <MenuItem onClick={handleCopyUrl}>
-          <Copy className="h-4 w-4 mr-2" />
+          <Copy className="h-4 w-4 me-2" />
           {t('downloadItem.copyUrl')}
         </MenuItem>
 
         {/* Move to Queue */}
         <MenuSub>
           <MenuSubTrigger>
-            <ListTodo className="h-4 w-4 mr-2" />
+            <ListTodo className="h-4 w-4 me-2" />
             {t('toolbar.moveToQueue')}
           </MenuSubTrigger>
           <MenuSubContent>
@@ -508,7 +508,7 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
                 className={q.id === download.queue_id ? "bg-accent" : ""}
               >
                 <div
-                  className="w-3 h-3 rounded-full mr-2"
+                  className="w-2.5 h-2.5 rounded-full me-2"
                   style={{ backgroundColor: q.color }}
                 />
                 {q.name}
@@ -521,13 +521,13 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
 
         {/* Select option - enters selection mode */}
         <MenuItem onClick={() => toggleSelected(download.id)}>
-          <CheckSquare className="h-4 w-4 mr-2" />
+          <CheckSquare className="h-4 w-4 me-2" />
           {isSelected ? t('downloadItem.deselect') : t('downloadItem.select')}
         </MenuItem>
 
         {/* Remove option */}
         <MenuItem onClick={handleRemove} className="text-destructive focus:text-destructive">
-          <Trash2 className="h-4 w-4 mr-2" />
+          <Trash2 className="h-4 w-4 me-2" />
           {t('common.remove')}
         </MenuItem>
       </>
@@ -543,9 +543,9 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
             draggable={canDrag}
             onDragStart={(e) => handleFileDragStart(e, download)}
             className={cn(
-              "rounded-lg border bg-card transition-all group",
-              isSelected && "border-primary bg-primary/5",
-              isFocused && "ring-2 ring-ring ring-inset",
+              "rounded-2xl border border-border/80 bg-background/70 hover:bg-background/95 hover:border-primary/30 transition-[background-color,border-color,box-shadow] group overflow-hidden",
+              isSelected && "border-primary/60 bg-primary/10",
+              isFocused && "ring-2 ring-primary/40 ring-inset",
               canDrag && "cursor-grab active:cursor-grabbing",
             )}
             onClick={() => {
@@ -553,42 +553,24 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
               setFocusedId(download.id);
             }}
           >
-            {/* Main Row */}
+            {/* Main Row — BarqBeam precision strip */}
             <div
-              className="flex items-center gap-3 p-3 cursor-pointer"
+              className="flex items-center gap-3.5 px-3.5 py-3 cursor-pointer"
               onClick={(e) => {
-                // Don't toggle expand if clicking on checkbox or buttons
                 const target = e.target as HTMLElement;
                 const isCheckbox = target.closest('.checkbox') || target.closest('[role="checkbox"]');
                 const isButton = target.closest('button');
                 const isDropdown = target.closest('[data-radix-dropdown-menu-trigger]');
 
                 if (isCheckbox || isButton || isDropdown) return;
-                
-                // In selection mode, clicking selects/deselects instead of expand/collapse
-                // Also support shift-click for range selection
+
                 if (isSelectionMode || e.shiftKey) {
                   toggleSelected(download.id, e.shiftKey);
                 } else {
-                  // Toggle expand on regular click (not on buttons/checkbox)
                   setIsExpanded(!isExpanded);
                 }
               }}
             >
-              {/* Expand/Collapse Button */}
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-6 w-6 shrink-0"
-                onClick={handleToggleExpand}
-              >
-                {isExpanded ? (
-                  <ChevronDown className="h-4 w-4" />
-                ) : (
-                  <ChevronRight className="h-4 w-4" />
-                )}
-              </Button>
-
               {/* Checkbox - only visible in selection mode */}
               {isSelectionMode && (
                 <Checkbox
@@ -599,130 +581,170 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
                 />
               )}
 
-              {/* Queue Color Indicator */}
-              {queue && (
-                <div
-                  className="w-1 self-stretch rounded-full shrink-0"
-                  style={{ backgroundColor: queue.color }}
-                />
-              )}
-
-              {/* File Icon */}
-              <div className="shrink-0">
-                <StatusIcon status={download.status} />
-              </div>
-
-              {/* Main Content */}
-              <div className="flex-1 min-w-0 overflow-hidden">
-                {/* Filename and Status */}
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-medium truncate min-w-0 flex-shrink">{download.filename}</span>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <StatusBadge status={download.status} />
-                    {/* MOVED badge for completed downloads where file doesn't exist */}
-                    {download.status === "completed" && fileExists === false && (
-                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded uppercase bg-orange-500/10 text-orange-500">
-                        {t('downloadItem.moved')}
-                      </span>
+              {/* Category / File Icon Well + Status Corner Dot */}
+              {(() => {
+                const iconConfig = category
+                  ? getCategoryIcon(category.icon, category.name)
+                  : null;
+                const CategoryIcon = iconConfig?.icon;
+                const dotColor: Record<DownloadStatus, string> = {
+                  completed: "bg-emerald-500",
+                  downloading: "bg-primary",
+                  paused: "bg-amber-500",
+                  failed: "bg-destructive",
+                  deleted: "bg-destructive",
+                  expired_link: "bg-amber-500",
+                  queued: "bg-muted-foreground/60",
+                  pending: "bg-muted-foreground/60",
+                  cancelled: "bg-muted-foreground/50",
+                };
+                return (
+                  <div className="relative shrink-0 w-10 h-10 rounded-xl bg-muted/70 border border-border/60 flex items-center justify-center">
+                    {download.status === "downloading" ? (
+                      <div className="h-[18px] w-[18px] border-2 border-primary/25 border-t-primary rounded-full animate-spin" />
+                    ) : CategoryIcon && category ? (
+                      <CategoryIcon className="h-[18px] w-[18px]" style={{ color: category.color }} />
+                    ) : (
+                      <StatusIcon status={download.status} />
                     )}
-                    {/* Speed limit indicator */}
-                    {effectiveSpeedLimit && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground flex items-center gap-1">
+                    <span
+                      className={cn(
+                        "absolute -bottom-0.5 -end-0.5 h-3 w-3 rounded-full ring-2 ring-background",
+                        dotColor[download.status]
+                      )}
+                    />
+                  </div>
+                );
+              })()}
+
+              {/* Primary Identity: Filename + Quiet Dot-Separated Metadata */}
+              <div className="flex-1 min-w-0 overflow-hidden">
+                <div className="text-sm font-medium text-foreground truncate" dir="auto">
+                  {download.filename}
+                </div>
+                <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-muted-foreground tabular-nums truncate">
+                  <span>
+                    {formatBytes(download.downloaded)}
+                    {download.size ? ` / ${formatBytes(download.size)}` : ""}
+                  </span>
+                  {category && (
+                    <>
+                      <span className="opacity-50">·</span>
+                      <span style={{ color: category.color }}>{category.name}</span>
+                    </>
+                  )}
+                  {queue && (
+                    <>
+                      <span className="opacity-50">·</span>
+                      <span className="inline-flex items-center gap-1">
+                        <span
+                          className="h-1.5 w-1.5 rounded-full shrink-0"
+                          style={{ backgroundColor: queue.color }}
+                        />
+                        {queue.name}
+                      </span>
+                    </>
+                  )}
+                  {effectiveSpeedLimit && (
+                    <>
+                      <span className="opacity-50">·</span>
+                      <span className="inline-flex items-center gap-0.5">
                         <Gauge className="h-3 w-3" />
                         {Math.round(effectiveSpeedLimit / 1024)} KB/s
                       </span>
-                    )}
-                    {/* Category badge */}
-                    {category && (() => {
-                      const iconConfig = getCategoryIcon(category.icon, category.name);
-                      const IconComponent = iconConfig.icon;
-                      return (
-                        <span 
-                          className="text-[10px] px-1.5 py-0.5 rounded flex items-center gap-1 font-medium"
-                          style={{ 
-                            backgroundColor: `${category.color}15`, 
-                            color: category.color 
-                          }}
-                        >
-                          <IconComponent className="h-3 w-3" />
-                          {category.name}
-                        </span>
-                      );
-                    })()}
-                  </div>
-                </div>
-
-                {/* Progress Bar (for active downloads) */}
-                {(download.status === "downloading" ||
-                  download.status === "paused") && (
-                  <div className="mt-1.5">
-                    {download.size ? (
-                      <Progress value={progress} className="h-1.5" />
-                    ) : (
-                      /* Indeterminate progress bar for unknown size */
-                      <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                        <div 
-                          className={cn(
-                            "h-full bg-primary rounded-full",
-                            download.status === "downloading" 
-                              ? "animate-[indeterminate_1.5s_ease-in-out_infinite]" 
-                              : "w-1/4"
-                          )}
-                          style={download.status === "paused" ? { width: '25%' } : undefined}
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Details */}
-                <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
-                  {/* Size */}
-                  <span>
-                    {formatBytes(download.downloaded)}
-                    {download.size && ` / ${formatBytes(download.size)}`}
-                  </span>
-
-                  {/* Speed (for active downloads) */}
-                  {download.status === "downloading" && download.speed && (
-                    <span className="text-primary">{formatSpeed(download.speed)}</span>
+                    </>
                   )}
-
-                  {/* ETA */}
-                  {download.status === "downloading" && download.eta && (
-                    <span>{t('downloadItem.remaining', { time: formatDuration(download.eta) })}</span>
-                  )}
-
-                  {/* Error */}
-                  {download.status === "failed" && download.error && (
-                    <span
-                      className="text-destructive truncate max-w-[200px]"
-                      title={download.error}
-                    >
-                      {download.error}
-                    </span>
+                  {download.status === "completed" && fileExists === false && (
+                    <>
+                      <span className="opacity-50">·</span>
+                      <span className="text-amber-500 font-medium">{t('downloadItem.moved')}</span>
+                    </>
                   )}
                 </div>
               </div>
 
-              {/* Actions - Always visible primary action + More menu */}
-              <div className="flex items-center gap-1 shrink-0">
-                {/* Primary action button (always visible) */}
+              {/* Dedicated Status / Progress Column */}
+              <div className="w-40 shrink-0 hidden sm:flex flex-col items-end justify-center gap-1 tabular-nums">
+                {(download.status === "downloading" || download.status === "paused") ? (
+                  <>
+                    <div className="w-full flex items-center gap-2">
+                      <div className="flex-1">
+                        {download.size ? (
+                          <Progress value={progress} className="h-1.5 rounded-full" />
+                        ) : (
+                          <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                            <div
+                              className={cn(
+                                "h-full bg-primary rounded-full",
+                                download.status === "downloading"
+                                  ? "animate-[indeterminate_1.5s_ease-in-out_infinite]"
+                                  : "w-1/4"
+                              )}
+                              style={download.status === "paused" ? { width: '25%' } : undefined}
+                            />
+                          </div>
+                        )}
+                      </div>
+                      <span className="text-[11px] font-medium text-foreground w-8 text-end">
+                        {download.size ? `${Math.round(progress)}%` : "—"}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-muted-foreground truncate max-w-full">
+                      {download.status === "downloading" ? (
+                        <span className="text-primary font-medium">
+                          {download.speed ? formatSpeed(download.speed) : t('status.downloading')}
+                          {download.eta ? ` · ${formatDuration(download.eta)}` : ""}
+                        </span>
+                      ) : (
+                        <span className="text-amber-500">{t('status.paused')}</span>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-col items-end gap-0.5">
+                    <StatusBadge status={download.status} />
+                    {download.status === "failed" && download.error && (
+                      <span
+                        className="text-[10px] text-destructive truncate max-w-[155px]"
+                        title={download.error}
+                      >
+                        {download.error}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Actions */}
+              <div className="flex items-center gap-0.5 shrink-0">
                 {renderPrimaryAction()}
 
-                {/* More options */}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 rounded-full shrink-0 text-muted-foreground hover:text-foreground"
+                  onClick={handleToggleExpand}
+                  title={isExpanded ? "Collapse" : "Details"}
+                >
+                  {isExpanded ? (
+                    <ChevronDown className="h-4 w-4" />
+                  ) : (
+                    <ChevronRight className="h-4 w-4 rtl:rotate-180" />
+                  )}
+                </Button>
+
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8"
+                      className="h-8 w-8 rounded-full text-muted-foreground hover:text-foreground"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
+                  <DropdownMenuContent align="end" className="rounded-xl">
                     {renderMenuItems(true)}
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -737,38 +759,110 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
                   animate={{ height: "auto", opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
                   transition={{ duration: 0.2 }}
-                  className="overflow-hidden border-t"
+                  className="overflow-hidden border-t border-border/60"
                 >
-                  <div className="p-3 space-y-3 bg-muted/30">
-                    {/* Segments visualization */}
-                    {download.segments && download.segments.length > 0 && (
-                      <div className="space-y-2">
-                        <Label className="text-xs font-medium">{t('downloadItem.segments')}</Label>
-                        <div className="space-y-2">
-                          {/* IDM-style single progress bar with segments */}
-                          <div className="relative h-3 bg-muted rounded-full overflow-hidden">
+                  <div className="p-3.5 bg-muted/20">
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                      {/* Transfer Controls & Metadata (compact side panel) */}
+                      <div className="md:col-span-5 rounded-2xl border border-border/60 bg-card/80 p-3 flex flex-col gap-3">
+                        <div className="grid grid-cols-2 gap-2 text-[11px]">
+                          <div className="rounded-xl bg-background/60 border border-border/50 px-2.5 py-2">
+                            <div className="text-[10px] text-muted-foreground">{t('downloadItem.queueLabel')}</div>
+                            <div className="font-medium text-foreground truncate mt-0.5">
+                              {queue?.name ?? t('downloadItem.unknown')}
+                            </div>
+                          </div>
+                          <div className="rounded-xl bg-background/60 border border-border/50 px-2.5 py-2">
+                            <div className="text-[10px] text-muted-foreground">{t('downloadItem.createdLabel')}</div>
+                            <div className="font-medium text-foreground tabular-nums truncate mt-0.5" title={new Date(download.created_at).toLocaleString()}>
+                              {new Date(download.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5 pt-1 border-t border-border/50">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+                              <Gauge className="h-3.5 w-3.5 text-primary" />
+                              {t('downloadItem.speedLimit')}
+                            </Label>
+                            <button
+                              type="button"
+                              onClick={() => handleSpeedLimitChange(0)}
+                              className="inline-flex items-center gap-1 text-[10px] font-medium text-muted-foreground hover:text-primary px-2 py-0.5 rounded-full hover:bg-primary/10 transition-colors"
+                            >
+                              <Zap className="h-3 w-3" />
+                              {t('downloadItem.unlimited')}
+                            </button>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <div className="relative flex-1 min-w-0">
+                              <Input
+                                type="number"
+                                placeholder={t('downloadItem.unlimited')}
+                                value={speedLimitInput}
+                                onChange={(e) => setSpeedLimitInput(e.target.value)}
+                                className="h-8 text-xs rounded-full bg-background/70 pe-11 tabular-nums"
+                                min={0}
+                              />
+                              <span className="absolute end-3 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground pointer-events-none">
+                                {t('settings.speedLimitUnit')}
+                              </span>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="default"
+                              className="h-8 px-3.5 text-xs shrink-0"
+                              onClick={() => {
+                                if (speedLimitInput.trim()) {
+                                  const value = parseInt(speedLimitInput);
+                                  if (!isNaN(value) && value >= 0) {
+                                    handleSpeedLimitChange(value > 0 ? value : 0);
+                                  }
+                                } else {
+                                  handleSpeedLimitChange(0);
+                                }
+                              }}
+                            >
+                              {t('common.apply')}
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Segments Beam Matrix */}
+                      {download.segments && download.segments.length > 0 ? (
+                        <div className="md:col-span-7 rounded-2xl border border-border/60 bg-card/80 p-3 flex flex-col gap-2.5">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-[11px] font-medium text-muted-foreground">
+                              {t('downloadItem.segments')}
+                            </Label>
+                            <span className="text-[10px] tabular-nums font-medium px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                              {download.segments.length}
+                            </span>
+                          </div>
+
+                          {/* Segmented Beam Bar */}
+                          <div className="relative h-2.5 bg-muted rounded-full overflow-hidden">
                             {download.segments.map((segment, idx) => {
-                              // Handle unknown size (end = MAX u64 value which shows as huge number)
                               const isUnknownSize = segment.end > Number.MAX_SAFE_INTEGER / 2;
                               const segmentSize = isUnknownSize ? segment.downloaded : (segment.end - segment.start + 1);
-                              const segmentProgress = segment.complete 
-                                ? 100 
-                                : (isUnknownSize 
-                                    ? (segment.downloaded > 0 ? 50 : 0) // Show partial progress for unknown size
+                              const segmentProgress = segment.complete
+                                ? 100
+                                : (isUnknownSize
+                                    ? (segment.downloaded > 0 ? 50 : 0)
                                     : (segmentSize > 0 ? (segment.downloaded / segmentSize) * 100 : 0));
                               const segmentWidth = download.size && download.size > 0 && !isUnknownSize
-                                ? (segmentSize / download.size) * 100 
-                                : 100 / download.segments.length; // Equal width for unknown size
-                              
-                              // Calculate left position properly for unknown size
-                              const leftPosition = isUnknownSize 
+                                ? (segmentSize / download.size) * 100
+                                : 100 / download.segments.length;
+                              const leftPosition = isUnknownSize
                                 ? (idx * 100 / download.segments.length)
                                 : download.segments.slice(0, idx).reduce((acc, s) => {
                                     const sIsUnknown = s.end > Number.MAX_SAFE_INTEGER / 2;
                                     const sSize = sIsUnknown ? s.downloaded : (s.end - s.start + 1);
                                     return acc + (sSize / (download.size || 1)) * 100;
                                   }, 0);
-                              
+
                               return (
                                 <div
                                   key={idx}
@@ -781,121 +875,71 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
                                 >
                                   <div
                                     className={cn(
-                                      "h-full transition-all duration-300",
-                                      segment.complete 
-                                        ? "bg-green-500" 
-                                        : segment.downloaded > 0 
-                                          ? "bg-blue-500" 
-                                          : "bg-muted-foreground/20"
+                                      "h-full transition-[width] duration-300",
+                                      segment.complete
+                                        ? "bg-emerald-500"
+                                        : segment.downloaded > 0
+                                          ? "bg-primary"
+                                          : "bg-transparent"
                                     )}
-                                    style={{ 
+                                    style={{
                                       width: segment.complete ? '100%' : `${segmentProgress}%`,
-                                      backgroundColor: segment.complete 
-                                        ? undefined 
-                                        : segment.downloaded > 0 
-                                          ? undefined 
-                                          : 'transparent'
                                     }}
                                   />
                                 </div>
                               );
                             })}
                           </div>
-                          
-                          {/* Segment details */}
-                          <div className="grid grid-cols-2 gap-1 text-[10px] text-muted-foreground">
+
+                          {/* Compact Aligned Segment Rows */}
+                          <div className="max-h-28 overflow-y-auto space-y-1.5 pe-1">
                             {download.segments.map((segment, idx) => {
-                              // Handle unknown size (end = MAX u64 value)
                               const isUnknownSize = segment.end > Number.MAX_SAFE_INTEGER / 2;
                               const segmentSize = isUnknownSize ? segment.downloaded : (segment.end - segment.start + 1);
-                              const segmentProgress = segment.complete 
+                              const segmentProgress = segment.complete
                                 ? 100
-                                : (isUnknownSize 
+                                : (isUnknownSize
                                     ? (segment.downloaded > 0 ? 50 : 0)
                                     : (segmentSize > 0 ? (segment.downloaded / segmentSize) * 100 : 0));
-                              
+
                               return (
-                                <div key={idx} className="space-y-1">
-                                  <div className="flex justify-between">
-                                    <span>{t('downloadItem.segShort', { n: idx + 1 })}</span>
-                                    <span>
-                                      {segment.complete
-                                        ? t('downloadItem.complete')
-                                        : isUnknownSize
-                                          ? t('downloadItem.streaming', { size: formatBytes(segment.downloaded) })
-                                          : `${formatBytes(segment.downloaded)}/${formatBytes(segmentSize)}`
-                                      }
-                                    </span>
+                                <div
+                                  key={idx}
+                                  className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-background/60 border border-border/50 text-[10px] tabular-nums"
+                                >
+                                  <span
+                                    className={cn(
+                                      "h-1.5 w-1.5 rounded-full shrink-0",
+                                      segment.complete
+                                        ? "bg-emerald-500"
+                                        : segment.downloaded > 0
+                                          ? "bg-primary"
+                                          : "bg-muted-foreground/40"
+                                    )}
+                                  />
+                                  <span className="font-medium text-foreground/80 w-10 shrink-0">
+                                    #{idx + 1}
+                                  </span>
+                                  <div className="flex-1 min-w-0">
+                                    <Progress value={segmentProgress} className="h-1.5 rounded-full" />
                                   </div>
-                                  <Progress value={segmentProgress} className="h-1" />
+                                  <span className="text-muted-foreground shrink-0 text-end min-w-[78px]">
+                                    {segment.complete
+                                      ? t('downloadItem.complete')
+                                      : isUnknownSize
+                                        ? t('downloadItem.streaming', { size: formatBytes(segment.downloaded) })
+                                        : `${formatBytes(segment.downloaded)} / ${formatBytes(segmentSize)}`}
+                                  </span>
                                 </div>
                               );
                             })}
                           </div>
                         </div>
-                      </div>
-                    )}
-
-                    {/* Speed limit control */}
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <Label className="text-xs font-medium flex items-center gap-1">
-                          <Gauge className="h-3 w-3" />
-                          {t('downloadItem.speedLimit')}
-                        </Label>
-                      </div>
-                      
-                      <div className="flex items-center gap-2">
-                        <Input
-                          type="number"
-                          placeholder={t('downloadItem.unlimited')}
-                          value={speedLimitInput}
-                          onChange={(e) => setSpeedLimitInput(e.target.value)}
-                          className="h-8 text-sm"
-                          min={0}
-                        />
-                        <span className="text-xs text-muted-foreground">{t('settings.speedLimitUnit')}</span>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          className="h-8"
-                          onClick={() => {
-                            if (speedLimitInput.trim()) {
-                              const value = parseInt(speedLimitInput);
-                              if (!isNaN(value) && value >= 0) {
-                                handleSpeedLimitChange(value > 0 ? value : 0);
-                              }
-                            } else {
-                              handleSpeedLimitChange(0);
-                            }
-                          }}
-                        >
-                          {t('common.apply')}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-8 text-xs"
-                          onClick={() => handleSpeedLimitChange(0)}
-                        >
-                          <Zap className="h-3 w-3 mr-1" />
-                          {t('downloadItem.unlimited')}
-                        </Button>
-                      </div>
-                    </div>
-
-                    {/* Additional info */}
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div>
-                        <span className="text-muted-foreground">{t('downloadItem.queueLabel')}</span>{" "}
-                        <span className="font-medium">{queue?.name ?? t('downloadItem.unknown')}</span>
-                      </div>
-                      <div>
-                        <span className="text-muted-foreground">{t('downloadItem.createdLabel')}</span>{" "}
-                        <span className="font-medium">
-                          {new Date(download.created_at).toLocaleString()}
-                        </span>
-                      </div>
+                      ) : (
+                        <div className="md:col-span-7 rounded-2xl border border-dashed border-border/60 bg-card/50 p-3 flex items-center justify-center text-xs text-muted-foreground">
+                          {t('downloadItem.segments')}: —
+                        </div>
+                      )}
                     </div>
                   </div>
                 </motion.div>
@@ -956,23 +1000,22 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
 function StatusIcon({ status }: { status: DownloadStatus }) {
   switch (status) {
     case "completed":
-      return <CheckCircle2 className="h-8 w-8 text-green-500" />;
+      return <CheckCircle2 className="h-[18px] w-[18px] text-emerald-500" />;
     case "failed":
-      return <XCircle className="h-8 w-8 text-destructive" />;
+      return <XCircle className="h-[18px] w-[18px] text-destructive" />;
     case "expired_link":
-      return <AlertTriangle className="h-8 w-8 text-amber-500" />;
+      return <AlertTriangle className="h-[18px] w-[18px] text-amber-500" />;
     case "paused":
-      return <Pause className="h-8 w-8 text-yellow-500" />;
+      return <Pause className="h-[18px] w-[18px] text-amber-500" />;
     case "downloading":
-      // Simple spinner - lightweight CSS animation
       return (
-        <div className="h-8 w-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+        <div className="h-[18px] w-[18px] border-2 border-primary/25 border-t-primary rounded-full animate-spin" />
       );
     case "queued":
     case "pending":
-      return <Clock className="h-8 w-8 text-muted-foreground" />;
+      return <Clock className="h-[18px] w-[18px] text-muted-foreground" />;
     default:
-      return <FileIcon className="h-8 w-8 text-muted-foreground" />;
+      return <FileIcon className="h-[18px] w-[18px] text-muted-foreground" />;
   }
 }
 
@@ -980,14 +1023,14 @@ function StatusBadge({ status }: { status: DownloadStatus }) {
   const { t } = useTranslation();
   const variants: Record<DownloadStatus, string> = {
     pending: "bg-muted text-muted-foreground",
-    downloading: "bg-primary/10 text-primary",
-    paused: "bg-yellow-500/10 text-yellow-500",
-    completed: "bg-green-500/10 text-green-500",
-    failed: "bg-destructive/10 text-destructive",
+    downloading: "bg-primary/15 text-primary",
+    paused: "bg-amber-500/15 text-amber-500",
+    completed: "bg-emerald-500/15 text-emerald-500",
+    failed: "bg-destructive/15 text-destructive",
     queued: "bg-muted text-muted-foreground",
     cancelled: "bg-muted text-muted-foreground",
-    deleted: "bg-destructive/10 text-destructive",
-    expired_link: "bg-amber-500/10 text-amber-500",
+    deleted: "bg-destructive/15 text-destructive",
+    expired_link: "bg-amber-500/15 text-amber-500",
   };
 
   const labels: Record<DownloadStatus, string> = {
@@ -1005,7 +1048,7 @@ function StatusBadge({ status }: { status: DownloadStatus }) {
   return (
     <span
       className={cn(
-        "text-[10px] font-medium px-1.5 py-0.5 rounded uppercase",
+        "text-[10px] font-medium px-2 py-0.5 rounded-full leading-tight",
         variants[status]
       )}
     >

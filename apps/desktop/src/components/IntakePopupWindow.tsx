@@ -46,6 +46,16 @@ export function IntakePopupWindow() {
   const [actualTheme, setActualTheme] = useState<'light' | 'dark'>('dark');
   const initializedRef = useRef(false);
 
+  // Keep frameless popup background opaque to prevent WebView2 move/resize flicker
+  useEffect(() => {
+    document.documentElement.classList.add('window-frameless');
+    document.body.classList.add('window-frameless');
+    return () => {
+      document.documentElement.classList.remove('window-frameless');
+      document.body.classList.remove('window-frameless');
+    };
+  }, []);
+
   // Sync light/dark class matching user settings
   useEffect(() => {
     const computeTheme = (): 'light' | 'dark' => {
@@ -227,7 +237,7 @@ export function IntakePopupWindow() {
   }
 
   return (
-    <div className="w-screen h-screen bg-background text-foreground overflow-hidden">
+    <div className="w-screen h-screen bg-transparent text-foreground overflow-hidden">
       <StandaloneDialogProvider value={true}>
         <NewDownloadDialog onStandaloneStarted={handleSingleStarted} />
         <BatchImportDialog onStandaloneStarted={handleMultiStarted} />

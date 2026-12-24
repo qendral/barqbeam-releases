@@ -85,6 +85,8 @@ impl WindowManager {
                             if let Some(icon) = app_clone.default_window_icon().cloned() {
                                 let _ = window.set_icon(icon);
                             }
+                            #[cfg(windows)]
+                            crate::native_popup::sync_webview_window_corners(&window, 18.0, true);
                             let _ = window.unminimize();
                             let _ = window.show();
                             let _ = window.set_focus();
@@ -199,7 +201,7 @@ impl WindowManager {
         let (title, width, height) = match event {
             "show-batch-download-dialog" => ("BarqBeam — Batch Download", 700.0_f64, 560.0_f64),
             "show-playlist-dialog" => ("BarqBeam — Playlist Download", 720.0_f64, 600.0_f64),
-            _ => ("BarqBeam — New Download", 660.0_f64, 485.0_f64),
+            _ => ("BarqBeam — New Download", 740.0_f64, 445.0_f64),
         };
 
         // Reuse existing confirm window ONLY if it hasn't transitioned to active download progress yet
@@ -252,6 +254,9 @@ impl WindowManager {
                 .inner_size(width, height)
                 .min_inner_size(480.0, 220.0)
                 .resizable(true)
+                .decorations(false)
+                .transparent(false)
+                .shadow(false)
                 .center()
                 .skip_taskbar(false)
                 .focused(true)
@@ -261,6 +266,8 @@ impl WindowManager {
                         if let Some(icon) = app_clone.default_window_icon().cloned() {
                             let _ = window.set_icon(icon);
                         }
+                        #[cfg(windows)]
+                        crate::native_popup::sync_webview_window_corners(&window, 18.0, true);
                         let _ = window.unminimize();
                         let _ = window.show();
                         let _ = window.set_always_on_top(true);

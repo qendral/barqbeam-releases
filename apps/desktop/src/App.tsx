@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useState } from "react";
+import { useEffect, useCallback, useState, useRef } from "react";
 import { Toaster } from "sonner";
 import { toast } from "sonner";
 import { invoke } from "@tauri-apps/api/core";
@@ -40,9 +40,15 @@ const isTauri = () => typeof window !== 'undefined' && (window as any).__TAURI_I
 function AppContent() {
   const theme = useSettingsStore((s) => s.settings.theme);
   const defaultDownloadPath = useSettingsStore((s) => s.settings.default_download_path);
+  const keepAwakeEnabled = useSettingsStore((s) => Boolean(s.settings.keep_awake_while_downloading));
+  const clipboardMonitorEnabled = useSettingsStore((s) => Boolean(s.settings.clipboard_monitor));
   const setDefaultDownloadPath = useSettingsStore((s) => s.setDefaultDownloadPath);
   const { showBulkDeleteDialog, setShowBulkDeleteDialog } = useUIStore();
   const { selectedIds, downloads, removeDownload, clearSelection } = useDownloadStore();
+  const hasActiveDownloading = useDownloadStore((s) =>
+    Array.from(s.downloads.values()).some((d) => d.status === 'downloading')
+  );
+  const lastClipRef = useRef<string>('');
   const [actualTheme, setActualTheme] = useState<"light" | "dark">("light");
   const { t } = useTranslation();
 
@@ -230,6 +236,64 @@ function AppContent() {
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
   }, []);
+
+  // Keep PC awake while downloads are actively transferring (optional setting)
+  useEffect(() => {
+    if (!isTauri()) return;
+    invoke('set_keep_awake', { active: keepAwakeEnabled && hasActiveDownloading }).catch(() => {});
+  }, [keepAwakeEnabled, hasActiveDownloading]);
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    return () => {
+      invoke('set_keep_awake', { active: false }).catch(() => {});
+    };
+  }, []);
+
+  // Optional smart clipboard monitor (off by default)
+  useEffect(() => {
+    if (!isTauri() || !clipboardMonitorEnabled) return;
+
+    const FILE_EXT_RE = /\.(zip|rar|7z|tar|gz|xz|bz2|iso|exe|msi|dmg|pkg|apk|mp4|mkv|webm|mov|avi|flv|mp3|m4a|flac|wav|ogg|opus|pdf|docx?|xlsx?|pptx?|epub|bin)(\?|#|$)/i;
+    const SUPPORTED_HOST_RE = /(^|\.)(youtube\.com|youtu\.be|vimeo\.com|soundcloud\.com|mediafire\.com|pixeldrain\.com|gofile\.io)$/i;
+
+    const isDownloadableClipboardUrl = (raw: string): boolean => {
+      try {
+        const u = new URL(raw);
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+        if (FILE_EXT_RE.test(u.pathname)) return true;
+        return SUPPORTED_HOST_RE.test(u.hostname.toLowerCase());
+      } catch {
+        return false;
+      }
+    };
+
+    let cancelled = false;
+    // Prime with current clipboard content so toggling ON doesn't immediately pop an old link
+    navigator.clipboard.readText()
+      .then((text) => {
+        if (!cancelled) lastClipRef.current = (text || '').trim();
+      })
+      .catch(() => {});
+
+    const interval = window.setInterval(async () => {
+      try {
+        const raw = (await navigator.clipboard.readText()).trim();
+        if (cancelled || !raw || raw === lastClipRef.current) return;
+        lastClipRef.current = raw;
+        if (raw.includes('\n') || raw.includes(' ')) return;
+        if (!isDownloadableClipboardUrl(raw)) return;
+        ingestPastedUrls([raw]);
+      } catch {
+        // Clipboard read may fail while unfocused or denied — silently skip
+      }
+    }, 1500);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [clipboardMonitorEnabled]);
 
   // Handle dropped URLs from DropZoneOverlay (routing + empty-drop feedback live
   // in the shared intake pipeline).

@@ -76,6 +76,8 @@ const DT_END_ELLIPSIS: u32 = 0x0000_8000;
 const DT_RTLREADING: u32 = 0x0002_0000;
 
 const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
+const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+const DWMWCP_ROUND: i32 = 2;
 const SM_CXSCREEN: i32 = 0;
 const SM_CYSCREEN: i32 = 1;
 
@@ -83,31 +85,31 @@ const fn rgb(r: u8, g: u8, b: u8) -> u32 {
     (r as u32) | ((g as u32) << 8) | ((b as u32) << 16)
 }
 
-const COL_BG: u32 = rgb(2, 6, 23);           // slate-950
-const COL_CARD: u32 = rgb(15, 23, 42);       // slate-900
-const COL_CARD_ALT: u32 = rgb(10, 16, 30);   // table body
-const COL_TRACK: u32 = rgb(30, 41, 59);      // slate-800
-const COL_BORDER: u32 = rgb(30, 41, 59);
-const COL_TEXT: u32 = rgb(241, 245, 249);    // slate-100
-const COL_TEXT_SUB: u32 = rgb(203, 213, 225);// slate-300
-const COL_MUTED: u32 = rgb(148, 163, 184);   // slate-400
-const COL_DIM: u32 = rgb(100, 116, 139);     // slate-500
-const COL_BRAND: u32 = rgb(96, 165, 250);    // blue-400
-const COL_BLUE: u32 = rgb(37, 99, 235);      // blue-600
-const COL_BLUE_HOV: u32 = rgb(59, 130, 246); // blue-500
-const COL_SKY: u32 = rgb(56, 189, 248);      // sky-400
-const COL_AMBER: u32 = rgb(245, 158, 11);    // amber-500
+const COL_BG: u32 = rgb(10, 12, 18);           // deep obsidian matching main window
+const COL_CARD: u32 = rgb(18, 22, 32);         // card surface
+const COL_CARD_ALT: u32 = rgb(13, 17, 25);     // table body
+const COL_TRACK: u32 = rgb(28, 34, 48);        // progress track
+const COL_BORDER: u32 = rgb(36, 44, 60);       // quiet hairline
+const COL_TEXT: u32 = rgb(241, 245, 249);      // slate-100
+const COL_TEXT_SUB: u32 = rgb(203, 213, 225);  // slate-300
+const COL_MUTED: u32 = rgb(148, 163, 184);     // slate-400
+const COL_DIM: u32 = rgb(100, 116, 139);       // slate-500
+const COL_BRAND: u32 = rgb(96, 165, 250);      // blue-400
+const COL_BLUE: u32 = rgb(59, 130, 246);       // blue-500 primary
+const COL_BLUE_HOV: u32 = rgb(96, 165, 250);   // blue-400
+const COL_SKY: u32 = rgb(56, 189, 248);        // sky-400
+const COL_AMBER: u32 = rgb(245, 158, 11);      // amber-500
 const COL_AMBER_BG: u32 = rgb(58, 38, 8);
 const COL_AMBER_HOV: u32 = rgb(217, 119, 6);
-const COL_GREEN: u32 = rgb(16, 185, 129);    // emerald-500
+const COL_GREEN: u32 = rgb(16, 185, 129);      // emerald-500
 const COL_GREEN_BG: u32 = rgb(6, 52, 38);
-const COL_RED: u32 = rgb(248, 113, 113);     // red-400
+const COL_RED: u32 = rgb(248, 113, 113);       // red-400
 const COL_RED_BG: u32 = rgb(69, 16, 22);
-const COL_BLUE_BG: u32 = rgb(16, 36, 74);
-const COL_BTN: u32 = rgb(30, 41, 59);
-const COL_BTN_HOV: u32 = rgb(51, 65, 85);
-const COL_BTN_DARK: u32 = rgb(15, 23, 42);
-const COL_BTN_DARK_HOV: u32 = rgb(30, 41, 59);
+const COL_BLUE_BG: u32 = rgb(18, 38, 72);
+const COL_BTN: u32 = rgb(28, 34, 48);
+const COL_BTN_HOV: u32 = rgb(44, 54, 74);
+const COL_BTN_DARK: u32 = rgb(18, 22, 32);
+const COL_BTN_DARK_HOV: u32 = rgb(28, 34, 48);
 
 type WndProc = Option<unsafe extern "system" fn(isize, u32, usize, isize) -> isize>;
 
@@ -219,6 +221,8 @@ extern "system" {
     fn GetDpiForWindow(hwnd: isize) -> u32;
     fn SetWindowTextW(hwnd: isize, text: *const u16) -> i32;
     fn IsWindow(hwnd: isize) -> i32;
+    fn GetWindowRect(hwnd: isize, rect: *mut RECT) -> i32;
+    fn SetWindowRgn(hwnd: isize, hrgn: isize, redraw: i32) -> i32;
 }
 
 #[link(name = "gdi32")]
@@ -232,6 +236,7 @@ extern "system" {
     fn CreateSolidBrush(color: u32) -> isize;
     fn CreatePen(style: i32, width: i32, color: u32) -> isize;
     fn RoundRect(hdc: isize, left: i32, top: i32, right: i32, bottom: i32, w: i32, h: i32) -> i32;
+    fn CreateRoundRectRgn(x1: i32, y1: i32, x2: i32, y2: i32, w: i32, h: i32) -> isize;
     fn SetBkMode(hdc: isize, mode: i32) -> i32;
     fn SetTextColor(hdc: isize, color: u32) -> u32;
     fn CreateFontW(
@@ -455,7 +460,58 @@ impl PopupWindowState {
             let w = rc.right - rc.left;
             let h = rc.bottom - rc.top;
             SetWindowPos(hwnd, 0, 0, 0, w, h, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            apply_rounded_window_corners(hwnd, self.sc(24));
         }
+    }
+}
+
+unsafe fn apply_rounded_window_corners(hwnd: isize, radius: i32) {
+    apply_rounded_window_corners_impl(hwnd, radius, true);
+}
+
+unsafe fn apply_rounded_window_corners_impl(hwnd: isize, radius: i32, redraw: bool) {
+    // Windows 11 native antialiased corners (ignored on Windows 10)
+    let pref = DWMWCP_ROUND;
+    let res = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &pref, 4);
+    if res != 0 {
+        // Windows 10 fallback: clip outer window frame to smooth rounded rect
+        let mut wr = RECT::default();
+        if GetWindowRect(hwnd, &mut wr) != 0 {
+            let ow = wr.right - wr.left;
+            let oh = wr.bottom - wr.top;
+            if ow > 0 && oh > 0 {
+                let rgn = CreateRoundRectRgn(0, 0, ow + 1, oh + 1, radius, radius);
+                if rgn != 0 {
+                    SetWindowRgn(hwnd, rgn, if redraw { 1 } else { 0 });
+                }
+            }
+        }
+    }
+}
+
+/// Apply native DWM rounded corners on Windows 11 ONLY for frameless WebView2 windows.
+/// Intentionally does NOT call `SetWindowRgn` on Windows 10 — calling `SetWindowRgn` on a
+/// Tauri/tao WebView2 window disables DWM composition and falls back to the legacy Classic
+/// grey frame, titlebar buttons, and broken `start_dragging` hit-testing.
+#[cfg(windows)]
+pub(crate) fn sync_webview_window_corners(
+    window: &tauri::WebviewWindow,
+    _radius_logical: f64,
+    _redraw: bool,
+) {
+    let Ok(hwnd) = window.hwnd() else { return };
+    let hwnd_raw = hwnd.0 as isize;
+    if hwnd_raw == 0 {
+        return;
+    }
+    let pref = if window.is_maximized().unwrap_or(false) {
+        1i32 // DWMWCP_DONOTROUND
+    } else {
+        DWMWCP_ROUND
+    };
+    unsafe {
+        // Ignored harmlessly on Windows 10; keeps modern DWM borderless rendering intact.
+        let _ = DwmSetWindowAttribute(hwnd_raw, DWMWA_WINDOW_CORNER_PREFERENCE, &pref, 4);
     }
 }
 
@@ -563,6 +619,7 @@ pub fn open_native_progress_popup(app_handle: &AppHandle, download_id: Uuid, fil
                 let dh = drc.bottom - drc.top;
                 SetWindowPos(hwnd, 0, ((sx - dw) / 2).max(0), ((sy - dh) / 2).max(0), dw, dh, SWP_NOZORDER);
             }
+            apply_rounded_window_corners(hwnd, ((24.0 * dpi as f32) / 96.0).round() as i32);
 
             let state = Box::new(PopupWindowState {
                 download_id,
@@ -862,7 +919,7 @@ unsafe fn paint_popup(hwnd: isize, st: &mut PopupWindowState) {
         right: cw - pad,
         bottom: st.sc(14) + badge_h,
     };
-    fill_round_rect(mem_dc, &badge_rc, st.sc(8), badge_bg, Some(bar_col));
+    fill_round_rect(mem_dc, &badge_rc, badge_h, badge_bg, Some(bar_col));
     draw_text(
         mem_dc,
         badge_txt,
@@ -891,7 +948,7 @@ unsafe fn paint_popup(hwnd: isize, st: &mut PopupWindowState) {
     let bar_top = st.sc(76);
     let bar_h = st.sc(12);
     let bar_rc = RECT { left: pad, top: bar_top, right: cw - pad, bottom: bar_top + bar_h };
-    fill_round_rect(mem_dc, &bar_rc, st.sc(6), COL_TRACK, None);
+    fill_round_rect(mem_dc, &bar_rc, bar_h, COL_TRACK, None);
 
     let total = snap.size.unwrap_or(0);
     let pct = if snap.status == DownloadStatus::Completed {
@@ -943,7 +1000,7 @@ unsafe fn paint_popup(hwnd: isize, st: &mut PopupWindowState) {
     } else if pct > 0 {
         let fw = ((content_w as f64 * pct as f64) / 100.0).round().max(2.0) as i32;
         let fill_rc = RECT { left: pad, top: bar_top, right: pad + fw, bottom: bar_top + bar_h };
-        fill_round_rect(mem_dc, &fill_rc, st.sc(6), bar_col, None);
+        fill_round_rect(mem_dc, &fill_rc, bar_h, bar_col, None);
     }
 
     // Stats row + parts badge
@@ -1206,7 +1263,7 @@ unsafe fn paint_popup(hwnd: isize, st: &mut PopupWindowState) {
 
     // Draw Details button
     let det_hov = st.hovered == Some(0);
-    fill_round_rect(mem_dc, &det_rc, st.sc(8), if det_hov { COL_BTN_DARK_HOV } else { COL_BTN_DARK }, Some(COL_BORDER));
+    fill_round_rect(mem_dc, &det_rc, bh, if det_hov { COL_BTN_DARK_HOV } else { COL_BTN_DARK }, Some(COL_BORDER));
     draw_text(mem_dc, det_lbl, det_rc, COL_TEXT_SUB, st.fonts.small, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
     // Draw right-aligned action buttons
@@ -1215,7 +1272,7 @@ unsafe fn paint_popup(hwnd: isize, st: &mut PopupWindowState) {
         let idx = st.buttons.len();
         st.buttons.push(BtnRect { action, rect: rc });
         let hov = st.hovered == Some(idx);
-        fill_round_rect(mem_dc, &rc, st.sc(8), if hov { bg_hov } else { bg }, None);
+        fill_round_rect(mem_dc, &rc, bh, if hov { bg_hov } else { bg }, None);
         draw_text(mem_dc, label, rc, fg, st.fonts.small, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         rx -= bw + gap;
     }

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PanelGroup, Panel, PanelResizeHandle } from "react-resizable-panels";
 import { MenuBar } from "./MenuBar";
 import { Sidebar } from "@/components/sidebar/Sidebar";
@@ -8,29 +9,69 @@ import { useSettingsStore } from "@/stores/settings";
 import { useUIStore } from "@/stores/ui";
 import { cn } from "@/lib/utils";
 
+const isTauri = () =>
+  typeof window !== "undefined" &&
+  (window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ !==
+    undefined;
+
 export function Layout() {
   const devMode = useSettingsStore((s) => s.settings.dev_mode);
   const { sidebarCollapsed, setSidebarCollapsed, showDevConsole } = useUIStore();
   const [consoleCollapsed, setConsoleCollapsed] = useState(false);
+  const [isMaximized, setIsMaximized] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.classList.add("window-frameless");
+    document.body.classList.add("window-frameless");
+
+    let unlisten: (() => void) | undefined;
+    if (isTauri()) {
+      const win = getCurrentWindow();
+      win.isMaximized().then(setIsMaximized).catch(() => {});
+      win
+        .onResized(() => {
+          win.isMaximized().then(setIsMaximized).catch(() => {});
+        })
+        .then((fn) => {
+          unlisten = fn;
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      document.documentElement.classList.remove("window-frameless");
+      document.body.classList.remove("window-frameless");
+      unlisten?.();
+    };
+  }, []);
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-background">
-      {/* Menu Bar */}
-      <MenuBar />
+    <div
+      className={cn(
+        "flex flex-col h-screen overflow-hidden bg-background p-2.5 gap-2.5",
+        !isMaximized && "border border-border/80"
+      )}
+    >
+      {/* Header Toolbar */}
+      <MenuBar isMaximized={isMaximized} onToggleMaximize={() => {
+        if (isTauri()) {
+          getCurrentWindow().toggleMaximize().catch(() => {});
+        }
+      }} />
 
       {/* Main Content Area */}
-      <div className="flex-1 overflow-hidden">
+      <div className="flex-1 overflow-hidden min-h-0">
         <PanelGroup direction="horizontal" className="h-full">
           {/* Sidebar */}
           <Panel
-            defaultSize={24}
+            defaultSize={23}
             minSize={18}
-            maxSize={40}
+            maxSize={38}
             collapsible
             onCollapse={() => setSidebarCollapsed(true)}
             onExpand={() => setSidebarCollapsed(false)}
             className={cn(
-              "transition-all duration-200",
+              "transition-opacity duration-200",
               sidebarCollapsed && "hidden"
             )}
           >
@@ -38,10 +79,12 @@ export function Layout() {
           </Panel>
 
           {/* Resize Handle */}
-          <PanelResizeHandle className="w-1 bg-border hover:bg-primary/50 transition-colors" />
+          <PanelResizeHandle className="w-2.5 flex items-center justify-center group cursor-col-resize">
+            <div className="w-0.5 h-10 rounded-full bg-transparent group-hover:bg-primary/60 transition-colors" />
+          </PanelResizeHandle>
 
           {/* Main Content */}
-          <Panel defaultSize={80} minSize={50}>
+          <Panel defaultSize={77} minSize={50}>
             <PanelGroup direction="vertical" className="h-full">
               <Panel defaultSize={devMode && showDevConsole ? 70 : 100} minSize={30}>
                 <MainContent />
@@ -50,14 +93,15 @@ export function Layout() {
               {/* Dev Console - resizable, collapsible */}
               {devMode && showDevConsole && (
                 <>
-                  <PanelResizeHandle className="h-1.5 bg-border hover:bg-primary/50 transition-colors cursor-row-resize flex items-center justify-center">
-                    <div className="w-8 h-0.5 rounded-full bg-muted-foreground/30" />
+                  <PanelResizeHandle className="h-2.5 flex items-center justify-center group cursor-row-resize">
+                    <div className="h-0.5 w-10 rounded-full bg-muted-foreground/30 group-hover:bg-primary/60 transition-colors" />
                   </PanelResizeHandle>
                   <Panel 
                     defaultSize={30} 
                     minSize={consoleCollapsed ? 3 : 10} 
                     maxSize={consoleCollapsed ? 3 : 60}
                     collapsible
+                    className="rounded-2xl border bg-card/90 overflow-hidden"
                   >
                     <DevConsole 
                       isCollapsed={consoleCollapsed} 

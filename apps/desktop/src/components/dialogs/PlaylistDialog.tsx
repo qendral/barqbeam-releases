@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open } from '@tauri-apps/plugin-dialog';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  useIsStandaloneDialog,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,16 +29,18 @@ import { useSettingsStore } from '@/stores/settings';
 import { useQueueStore } from '@/stores/queues';
 import { getPendingPlaylist, type PlaylistInfoPayload } from '@/lib/events';
 import {
-  ListVideo,
-  FolderOpen,
-  Download,
-  Clock,
-  CheckSquare,
-  Square,
-  FolderPlus,
-  Loader2,
-  Music,
-} from 'lucide-react';
+  PlaylistMinimalistic2Icon as ListVideo,
+  FolderOpenIcon as FolderOpen,
+  DownloadMinimalisticIcon as Download,
+  ClockCircleIcon as Clock,
+  CheckSquareIcon as CheckSquare,
+  StopIcon as Square,
+  AddFolderIcon as FolderPlus,
+  MusicNoteIcon as Music,
+  MinusIcon as Minus,
+  CloseIcon as X,
+} from '@solar-icons/react/linear';
+import { Loader2 } from 'lucide-react';
 
 const isTauri = () =>
   typeof window !== 'undefined' && (window as any).__TAURI_INTERNALS__ !== undefined;
@@ -70,6 +74,7 @@ interface PlaylistDialogProps {
 
 export function PlaylistDialog({ onStandaloneStarted }: PlaylistDialogProps = {}) {
   const { t } = useTranslation();
+  const isStandalone = useIsStandaloneDialog();
   const { showPlaylistDialog, setShowPlaylistDialog, urlIntakeNonce } = useUIStore();
   const defaultPath = useSettingsStore((s) => s.settings.default_download_path);
   const queuesMap = useQueueStore((s) => s.queues);
@@ -224,18 +229,46 @@ export function PlaylistDialog({ onStandaloneStarted }: PlaylistDialogProps = {}
 
   return (
     <Dialog open={showPlaylistDialog} onOpenChange={setShowPlaylistDialog}>
-      <DialogContent className="sm:max-w-[680px] max-h-[88vh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <ListVideo className="w-5 h-5 text-primary" />
+      <DialogContent className="sm:max-w-[680px] max-h-[88vh] flex flex-col bg-background">
+        <DialogHeader
+          data-tauri-drag-region={isStandalone ? '' : undefined}
+          className="shrink-0 flex-row items-center gap-3 space-y-0"
+        >
+          <DialogTitle
+            data-tauri-drag-region={isStandalone ? '' : undefined}
+            className="flex items-center gap-2 flex-1 min-w-0"
+          >
+            <ListVideo className="w-5 h-5 text-primary pointer-events-none shrink-0" />
             <span>{t('playlist.title')}</span>
-            <span className="text-xs font-normal text-muted-foreground ms-auto">
+            <span className="text-xs font-normal text-muted-foreground ms-auto px-2 py-0.5 rounded-full bg-muted tabular-nums">
               {t('playlist.itemCount', {
                 selected: selectedIndices.size,
                 total: playlist.items.length,
               })}
             </span>
           </DialogTitle>
+          {isStandalone && isTauri() && (
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => getCurrentWindow().minimize().catch(() => {})}
+                className="h-7 w-7 rounded-full inline-flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                title="Minimize"
+                aria-label="Minimize"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowPlaylistDialog(false)}
+                className="h-7 w-7 rounded-full inline-flex items-center justify-center text-muted-foreground hover:text-white hover:bg-destructive transition-colors"
+                title="Close"
+                aria-label="Close"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
         </DialogHeader>
 
         <div className="space-y-4 overflow-y-auto pr-1">

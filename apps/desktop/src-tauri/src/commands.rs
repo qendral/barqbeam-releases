@@ -99,6 +99,41 @@ pub async fn add_download(
         return Ok(dl);
     }
 
+    let mut url = url;
+    let mut cookies = cookies;
+    let mut page_url = page_url;
+    let mut probed_info = probed_info;
+
+    // Auto-resolve supported file hoster pages (MediaFire / Pixeldrain / GoFile).
+    if barqbeam_core::media::hosters::is_mediafire_url(&url)
+        || barqbeam_core::media::hosters::extract_pixeldrain_id(&url).is_some()
+        || barqbeam_core::media::hosters::extract_gofile_id(&url).is_some()
+    {
+        let orig_url = url.clone();
+        if let Ok(Some(resolved)) = state
+            .with_core_async(|core| async move { core.resolve_hoster_file(&orig_url).await })
+            .await
+        {
+            url = resolved.direct_url;
+            if cookies.is_none() {
+                cookies = resolved.cookies;
+            }
+            if page_url.is_none() {
+                page_url = resolved.referrer;
+            }
+            if let Some(fname) = resolved.filename {
+                let entry = probed_info.get_or_insert(ProbedInfo {
+                    filename: None,
+                    size: None,
+                    final_url: None,
+                });
+                if entry.filename.is_none() {
+                    entry.filename = Some(fname);
+                }
+            }
+        }
+    }
+
     let queue_uuid = Uuid::parse_str(&queue_id).map_err(|e| e.to_string())?;
     let category_uuid = category_id.map(|s| Uuid::parse_str(&s)).transpose().map_err(|e| e.to_string())?;
     let dest_path = PathBuf::from(destination);
@@ -1088,6 +1123,19 @@ pub async fn resolve_media_url(
     cookies: Option<String>,
     visitor_data: Option<String>,
 ) -> Result<barqbeam_types::DetectedMedia, String> {
+    // Direct Vimeo & SoundCloud public stream resolution
+    if barqbeam_core::media::hosters::extract_vimeo_id(&url).is_some() {
+        let target = url.clone();
+        return state
+            .with_core_async(|core| async move { core.resolve_vimeo_url(&target).await })
+            .await;
+    }
+    if barqbeam_core::media::hosters::is_soundcloud_url(&url) {
+        let target = url.clone();
+        return state
+            .with_core_async(|core| async move { core.resolve_soundcloud_url(&target).await })
+            .await;
+    }
     if cookies.is_none() && state.ws_hub.has_connected_extension().await {
         if let Some(media) = state
             .ws_hub
@@ -1421,4 +1469,147 @@ pub fn open_extension_folder(app: tauri::AppHandle) -> Result<(), String> {
             .map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+/// Stream-hash a completed file in 64 KB chunks to verify SHA-256 or MD5 integrity
+/// without loading the file into RAM or blocking the UI thread.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn compute_file_checksum(path: String, algorithm: String) -> Result<String, String> {
+    let algo = algorithm.trim().to_ascii_lowercase();
+    if algo != "sha256" && algo != "md5" {
+        return Err(format!("Unsupported hash algorithm: {}", algorithm));
+    }
+    tokio::task::spawn_blocking(move || {
+        use std::io::Read;
+        let mut file = std::fs::File::open(&path)
+            .map_err(|e| format!("Failed to open file: {}", e))?;
+        let mut buf = vec![0u8; 64 * 1024];
+        if algo == "sha256" {
+            use sha2::Digest;
+            let mut hasher = sha2::Sha256::new();
+            loop {
+                let n = file.read(&mut buf).map_err(|e| e.to_string())?;
+                if n == 0 {
+                    break;
+                }
+                hasher.update(&buf[..n]);
+            }
+            Ok(hex::encode(hasher.finalize()))
+        } else {
+            use md5::Digest;
+            let mut hasher = md5::Md5::new();
+            loop {
+                let n = file.read(&mut buf).map_err(|e| e.to_string())?;
+                if n == 0 {
+                    break;
+                }
+                hasher.update(&buf[..n]);
+            }
+            Ok(hex::encode(hasher.finalize()))
+        }
+    })
+    .await
+    .map_err(|e| format!("Checksum task failed: {}", e))?
+}
+
+/// Return available free bytes on the volume backing `path`, walking up to the
+/// nearest existing parent directory so not-yet-created subfolders still work.
+#[tauri::command(rename_all = "snake_case")]
+pub fn get_free_disk_space(path: String) -> Result<u64, String> {
+    let mut cur = PathBuf::from(&path);
+    loop {
+        if cur.exists() {
+            return fs2::free_space(&cur).map_err(|e| e.to_string());
+        }
+        if !cur.pop() {
+            return Err("Could not locate an existing parent directory".to_string());
+        }
+    }
+}
+
+/// Ask Windows to prevent system sleep while downloads are active (`ES_CONTINUOUS | ES_SYSTEM_REQUIRED`).
+#[tauri::command(rename_all = "snake_case")]
+pub fn set_keep_awake(active: bool) {
+    #[cfg(windows)]
+    {
+        const ES_CONTINUOUS: u32 = 0x8000_0000;
+        const ES_SYSTEM_REQUIRED: u32 = 0x0000_0001;
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn SetThreadExecutionState(es_flags: u32) -> u32;
+        }
+        unsafe {
+            let flags = if active {
+                ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+            } else {
+                ES_CONTINUOUS
+            };
+            let _ = SetThreadExecutionState(flags);
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = active;
+    }
+}
+
+/// Resolve a MediaFire / Pixeldrain / GoFile URL into its direct file download link.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn resolve_hoster_url(
+    state: State<'_, AppState>,
+    url: String,
+) -> Result<Option<barqbeam_core::media::hosters::ResolvedHosterFile>, String> {
+    state
+        .with_core_async(|core| async move { core.resolve_hoster_file(&url).await })
+        .await
+}
+
+/// List available YouTube subtitle/caption tracks for a video URL.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn list_video_subtitles(
+    state: State<'_, AppState>,
+    url: String,
+) -> Result<Vec<barqbeam_core::media::hosters::SubtitleTrack>, String> {
+    state
+        .with_core_async(|core| async move { core.list_youtube_subtitles(&url).await })
+        .await
+}
+
+/// Download a caption track and save it as `.srt` or `.vtt` inside `destination`.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn download_subtitle(
+    state: State<'_, AppState>,
+    track_url: String,
+    destination: String,
+    filename: String,
+    format: String,
+) -> Result<String, String> {
+    let ext = if format.eq_ignore_ascii_case("vtt") {
+        "vtt"
+    } else {
+        "srt"
+    };
+    let content = state
+        .with_core_async(|core| async move { core.fetch_subtitle_formatted(&track_url, ext).await })
+        .await?;
+    let safe_name: String = filename
+        .chars()
+        .map(|c| match c {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
+            c if c.is_control() => ' ',
+            _ => c,
+        })
+        .collect();
+    let trimmed = safe_name.trim().trim_matches('.');
+    let stem = trimmed
+        .strip_suffix(".srt")
+        .or_else(|| trimmed.strip_suffix(".vtt"))
+        .unwrap_or(trimmed);
+    let final_name = format!("{}.{}", if stem.is_empty() { "subtitles" } else { stem }, ext);
+    let dest_dir = PathBuf::from(&destination);
+    std::fs::create_dir_all(&dest_dir).map_err(|e| format!("Failed to create folder: {}", e))?;
+    let out_path = dest_dir.join(&final_name);
+    std::fs::write(&out_path, content.as_bytes())
+        .map_err(|e| format!("Failed to save subtitle file: {}", e))?;
+    Ok(out_path.to_string_lossy().to_string())
 }

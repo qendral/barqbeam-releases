@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import {
-  ArrowLeft,
-  Download,
-  Folder,
-  ListPlus,
-  Loader2,
-  RefreshCw,
-  Trash2,
-} from 'lucide-react';
+  AltArrowLeftIcon as ArrowLeft,
+  DownloadMinimalisticIcon as Download,
+  Folder2Icon as Folder,
+  ListCheckIcon as ListPlus,
+  RestartIcon as RefreshCw,
+  TrashBinTrashIcon as Trash2,
+  MinusIcon as Minus,
+  CloseIcon as X,
+} from '@solar-icons/react/linear';
+import { Loader2 } from 'lucide-react';
 
 import {
   Dialog,
@@ -20,6 +23,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  useIsStandaloneDialog,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -103,6 +107,7 @@ interface BatchImportDialogProps {
 
 export function BatchImportDialog({ onStandaloneStarted }: BatchImportDialogProps = {}) {
   const { t } = useTranslation();
+  const isStandalone = useIsStandaloneDialog();
   const { showBatchImportDialog, setShowBatchImportDialog } = useUIStore();
   // Re-run intake when new links are routed in while the dialog is already open.
   const urlIntakeNonce = useUIStore((s) => s.urlIntakeNonce);
@@ -592,17 +597,47 @@ export function BatchImportDialog({ onStandaloneStarted }: BatchImportDialogProp
   return (
     <>
       <Dialog open={showBatchImportDialog} onOpenChange={(open) => (!open ? handleClose() : undefined)}>
-        <DialogContent className="w-[80vw] max-w-none h-[80vh] max-h-[80vh] flex flex-col">
-          <DialogHeader className="shrink-0">
-            <DialogTitle className="flex items-center gap-2">
-              <ListPlus className="h-5 w-5" />
-              {t('batchImport.title')}
-            </DialogTitle>
-            <DialogDescription>
-              {step === 'input'
-                ? t('batchImport.descInput')
-                : t('batchImport.descReview')}
-            </DialogDescription>
+        <DialogContent className="w-[80vw] max-w-none h-[80vh] max-h-[80vh] flex flex-col bg-background">
+          <DialogHeader
+            data-tauri-drag-region={isStandalone ? '' : undefined}
+            className="shrink-0 flex-row items-start justify-between gap-3 space-y-0"
+          >
+            <div data-tauri-drag-region={isStandalone ? '' : undefined} className="min-w-0 flex-1 space-y-1">
+              <DialogTitle
+                data-tauri-drag-region={isStandalone ? '' : undefined}
+                className="flex items-center gap-2"
+              >
+                <ListPlus className="h-5 w-5 text-primary pointer-events-none" />
+                {t('batchImport.title')}
+              </DialogTitle>
+              <DialogDescription data-tauri-drag-region={isStandalone ? '' : undefined}>
+                {step === 'input'
+                  ? t('batchImport.descInput')
+                  : t('batchImport.descReview')}
+              </DialogDescription>
+            </div>
+            {isStandalone && isTauri() && (
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => getCurrentWindow().minimize().catch(() => {})}
+                  className="h-7 w-7 rounded-full inline-flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  title="Minimize"
+                  aria-label="Minimize"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="h-7 w-7 rounded-full inline-flex items-center justify-center text-muted-foreground hover:text-white hover:bg-destructive transition-colors"
+                  title="Close"
+                  aria-label="Close"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
           </DialogHeader>
 
           {step === 'input' ? (
@@ -614,7 +649,7 @@ export function BatchImportDialog({ onStandaloneStarted }: BatchImportDialogProp
                   value={rawLinks}
                   onChange={(e) => setRawLinks(e.target.value)}
                   placeholder={t('batchImport.linksPlaceholder')}
-                  className="mt-2 h-full min-h-[240px] w-full resize-none rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className="mt-2 h-full min-h-[240px] w-full resize-none rounded-2xl border border-input bg-card/70 px-3.5 py-2.5 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 />
               </div>
 

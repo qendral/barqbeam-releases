@@ -85,6 +85,12 @@ export function DownloadInfoDialog({
   const [isEditingUrl, setIsEditingUrl] = useState(false);
   const [editedUrl, setEditedUrl] = useState(download?.url || '');
   const [isRefreshingUrl, setIsRefreshingUrl] = useState(false);
+
+  // File Integrity Checksum Verifier (SHA-256 / MD5)
+  const [hashAlgo, setHashAlgo] = useState<'sha256' | 'md5'>('sha256');
+  const [computedHash, setComputedHash] = useState('');
+  const [expectedHash, setExpectedHash] = useState('');
+  const [isHashing, setIsHashing] = useState(false);
   
   // Reset destination/URL edit state when dialog opens/closes
   useEffect(() => {
@@ -93,8 +99,28 @@ export function DownloadInfoDialog({
       setIsEditingDestination(false);
       setEditedUrl(download.url);
       setIsEditingUrl(initialEditUrl || download.status === 'expired_link');
+      setComputedHash('');
+      setExpectedHash('');
     }
   }, [open, download?.destination, download?.url, download?.status, initialEditUrl]);
+
+  const handleComputeChecksum = async (algo: 'sha256' | 'md5' = hashAlgo) => {
+    if (!download) return;
+    setHashAlgo(algo);
+    setIsHashing(true);
+    try {
+      const filePath = `${download.destination}/${download.filename}`;
+      const result = await invoke<string>('compute_file_checksum', {
+        path: filePath,
+        algorithm: algo,
+      });
+      setComputedHash(result);
+    } catch (err) {
+      toast.error('Checksum failed', { description: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setIsHashing(false);
+    }
+  };
 
   const handleRefreshUrl = async () => {
     if (!download) return;
@@ -668,6 +694,100 @@ export function DownloadInfoDialog({
                     })}
                   </div>
                 </ScrollArea>
+              </div>
+            </>
+          )}
+
+          {/* File Integrity Checksum Verifier */}
+          {download.status === 'completed' && (
+            <>
+              <Separator />
+              <div className="space-y-2.5 rounded-2xl border border-border/70 bg-background/60 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label className="text-xs font-semibold">
+                    File Integrity (Checksum)
+                  </Label>
+                  <div className="flex items-center gap-1 p-0.5 rounded-full bg-muted border border-border/60">
+                    {(['sha256', 'md5'] as const).map((algo) => (
+                      <button
+                        key={algo}
+                        type="button"
+                        onClick={() => {
+                          setHashAlgo(algo);
+                          setComputedHash('');
+                        }}
+                        className={`px-2.5 py-0.5 text-[10px] font-medium rounded-full transition-colors uppercase ${
+                          hashAlgo === algo
+                            ? 'bg-card text-primary shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {algo}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Input
+                    value={expectedHash}
+                    onChange={(e) => setExpectedHash(e.target.value)}
+                    placeholder={`Paste expected ${hashAlgo.toUpperCase()} hash (optional)`}
+                    className="h-8 text-xs font-mono flex-1"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="h-8 shrink-0"
+                    disabled={isHashing}
+                    onClick={() => handleComputeChecksum(hashAlgo)}
+                  >
+                    {isHashing ? 'Computing...' : 'Verify'}
+                  </Button>
+                </div>
+
+                {computedHash && (() => {
+                  const normalizedExpected = expectedHash.trim().toLowerCase();
+                  const hasExpected = normalizedExpected.length > 0;
+                  const matches = hasExpected && computedHash.toLowerCase() === normalizedExpected;
+                  return (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <code className="flex-1 text-[11px] font-mono bg-muted px-2.5 py-1.5 rounded-xl break-all select-all">
+                          {computedHash}
+                        </code>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 shrink-0"
+                          onClick={() => {
+                            navigator.clipboard.writeText(computedHash);
+                            toast.success('Checksum copied');
+                          }}
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                      {hasExpected && (
+                        <p className={`text-xs font-medium flex items-center gap-1.5 ${matches ? 'text-emerald-500' : 'text-destructive'}`}>
+                          {matches ? (
+                            <>
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              Checksum matches — file integrity verified
+                            </>
+                          ) : (
+                            <>
+                              <XCircle className="h-3.5 w-3.5" />
+                              Checksum mismatch — file may be corrupted or altered
+                            </>
+                          )}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
             </>
           )}

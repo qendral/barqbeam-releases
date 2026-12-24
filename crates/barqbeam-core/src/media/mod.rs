@@ -2,6 +2,7 @@
 
 pub mod dash;
 pub mod hls;
+pub mod hosters;
 pub mod mega;
 pub mod muxer;
 pub mod pipeline;

@@ -4,16 +4,16 @@ import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import {
-  ChevronDown,
-  ChevronRight,
-  Folder,
-  FolderOpen,
-  Plus,
-  MoreHorizontal,
-  Edit,
-  Palette,
-  Trash2,
-} from "lucide-react";
+  AltArrowDownIcon as ChevronDown,
+  AltArrowRightIcon as ChevronRight,
+  Folder2Icon as Folder,
+  FolderOpenIcon as FolderOpen,
+  AddIcon as Plus,
+  MenuDotsIcon as MoreHorizontal,
+  Pen2Icon as Edit,
+  PaletteRoundIcon as Palette,
+  TrashBinTrashIcon as Trash2,
+} from "@solar-icons/react/linear";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -82,16 +82,18 @@ export function FolderList() {
         {/* Header */}
         <button
           onClick={() => setExpanded(!expanded)}
-          className="flex items-center gap-1 w-full px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+          className="flex items-center gap-1.5 w-full px-2.5 py-1.5 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
         >
           {expanded ? (
-            <ChevronDown className="h-3 w-3" />
+            <ChevronDown className="h-3.5 w-3.5" />
           ) : (
-            <ChevronRight className="h-3 w-3" />
+            <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
           )}
-          <Folder className="h-3 w-3 mr-1" />
-          <span className="uppercase">{t('sidebar.categories')}</span>
-          <span className="ml-auto text-xs opacity-60">{categories.length}</span>
+          <Folder className="h-3.5 w-3.5 me-0.5" />
+          <span>{t('sidebar.categories')}</span>
+          <span className="ms-auto text-[10px] tabular-nums px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
+            {categories.length}
+          </span>
         </button>
 
         {/* Category Items */}
@@ -104,19 +106,21 @@ export function FolderList() {
               transition={{ duration: 0.2 }}
               className="overflow-hidden"
             >
-              <div className="mt-1 space-y-0.5">
+              <div className="mt-1.5 space-y-1">
                 {/* All Categories option */}
                 <div
                   onClick={() => setSelectedCategory(null)}
                   className={cn(
-                    "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer transition-colors group",
+                    "flex items-center gap-2.5 px-2.5 py-2 rounded-xl cursor-pointer transition-colors group border",
                     selectedCategoryId === null
-                      ? "bg-primary/10 text-foreground"
-                      : "hover:bg-accent text-muted-foreground hover:text-foreground"
+                      ? "bg-primary/10 text-foreground border-primary/25"
+                      : "border-transparent hover:bg-accent/70 text-muted-foreground hover:text-foreground"
                   )}
                 >
-                  <Folder className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm truncate flex-1">{t('sidebar.allCategories')}</span>
+                  <div className="flex items-center justify-center w-6 h-6 rounded-lg bg-muted/80 shrink-0">
+                    <Folder className="h-3.5 w-3.5 text-muted-foreground" />
+                  </div>
+                  <span className="text-xs font-medium truncate flex-1">{t('sidebar.allCategories')}</span>
                 </div>
 
                 {categories.map((category) => {
@@ -130,14 +134,14 @@ export function FolderList() {
                           <div
                             onClick={() => setSelectedCategory(category.id)}
                             className={cn(
-                              "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer transition-colors group",
+                              "flex items-center gap-2.5 px-2.5 py-2 rounded-xl cursor-pointer transition-colors group border",
                               selectedCategoryId === category.id
-                                ? "bg-primary/10 text-foreground"
-                                : "hover:bg-accent text-muted-foreground hover:text-foreground"
+                                ? "bg-primary/10 text-foreground border-primary/25"
+                                : "border-transparent hover:bg-accent/70 text-muted-foreground hover:text-foreground"
                             )}
                           >
                             <div
-                              className="flex items-center justify-center w-5 h-5 rounded"
+                              className="flex items-center justify-center w-6 h-6 rounded-lg shrink-0"
                               style={{ backgroundColor: `${category.color}20` }}
                             >
                               <IconComponent
@@ -145,7 +149,7 @@ export function FolderList() {
                                 style={{ color: category.color }}
                               />
                             </div>
-                            <span className="text-sm truncate flex-1">
+                            <span className="text-xs font-medium truncate flex-1">
                               {category.name}
                             </span>
 
@@ -155,24 +159,24 @@ export function FolderList() {
                                 <Button
                                   variant="ghost"
                                   size="icon"
-                                  className="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity"
+                                  className="h-6 w-6 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
                                   onClick={(e) => e.stopPropagation()}
                                 >
-                                  <MoreHorizontal className="h-3 w-3" />
+                                  <MoreHorizontal className="h-3.5 w-3.5" />
                                 </Button>
                               </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
+                              <DropdownMenuContent align="end" className="rounded-xl">
                                 <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleOpenCategoryFolder(category); }}>
-                                  <FolderOpen className="h-4 w-4 mr-2" />
+                                  <FolderOpen className="h-4 w-4 me-2" />
                                   {t('categories.openFolder')}
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleEditCategory(category); }}>
-                                  <Edit className="h-4 w-4 mr-2" />
+                                  <Edit className="h-4 w-4 me-2" />
                                   {t('categories.editCategory')}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem onClick={(e) => { e.stopPropagation(); handleEditCategory(category); }}>
-                                  <Palette className="h-4 w-4 mr-2" />
+                                  <Palette className="h-4 w-4 me-2" />
                                   {t('categories.changeColor')}
                                 </DropdownMenuItem>
                                 <DropdownMenuSeparator />
@@ -180,25 +184,25 @@ export function FolderList() {
                                   className="text-destructive focus:text-destructive"
                                   onClick={(e) => { e.stopPropagation(); handleDeleteCategory(category.id); }}
                                 >
-                                  <Trash2 className="h-4 w-4 mr-2" />
+                                  <Trash2 className="h-4 w-4 me-2" />
                                   {t('categories.deleteCategory')}
                                 </DropdownMenuItem>
                               </DropdownMenuContent>
                             </DropdownMenu>
                           </div>
                         </ContextMenuTrigger>
-                        <ContextMenuContent>
+                        <ContextMenuContent className="rounded-xl">
                           <ContextMenuItem onClick={() => handleOpenCategoryFolder(category)}>
-                            <FolderOpen className="h-4 w-4 mr-2" />
+                            <FolderOpen className="h-4 w-4 me-2" />
                             {t('categories.openFolder')}
                           </ContextMenuItem>
                           <ContextMenuSeparator />
                           <ContextMenuItem onClick={() => handleEditCategory(category)}>
-                            <Edit className="h-4 w-4 mr-2" />
+                            <Edit className="h-4 w-4 me-2" />
                             {t('categories.editCategory')}
                           </ContextMenuItem>
                           <ContextMenuItem onClick={() => handleEditCategory(category)}>
-                            <Palette className="h-4 w-4 mr-2" />
+                            <Palette className="h-4 w-4 me-2" />
                             {t('categories.changeColor')}
                           </ContextMenuItem>
                           <ContextMenuSeparator />
@@ -206,7 +210,7 @@ export function FolderList() {
                             className="text-destructive focus:text-destructive"
                             onClick={() => handleDeleteCategory(category.id)}
                           >
-                            <Trash2 className="h-4 w-4 mr-2" />
+                            <Trash2 className="h-4 w-4 me-2" />
                             {t('categories.deleteCategory')}
                           </ContextMenuItem>
                         </ContextMenuContent>
@@ -220,10 +224,10 @@ export function FolderList() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="w-full justify-start h-7 text-xs text-muted-foreground hover:text-foreground"
+                  className="w-full justify-start h-8 rounded-xl text-xs text-muted-foreground hover:text-foreground hover:bg-accent/60"
                   onClick={handleAddCategory}
                 >
-                  <Plus className="h-3 w-3 mr-2" />
+                  <Plus className="h-3.5 w-3.5 me-2" />
                   {t('categories.addCategory')}
                 </Button>
               </div>

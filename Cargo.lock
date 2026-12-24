@@ -381,7 +381,7 @@ dependencies = [
 
 [[package]]
 name = "barqbeam-cli"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "anyhow",
  "barqbeam-core",
@@ -404,7 +404,7 @@ dependencies = [
 
 [[package]]
 name = "barqbeam-core"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -432,18 +432,22 @@ dependencies = [
 
 [[package]]
 name = "barqbeam-desktop"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "axum",
  "barqbeam-core",
  "barqbeam-types",
  "base64 0.22.1",
  "directories",
+ "fs2",
  "futures-util",
+ "hex",
+ "md-5",
  "minisign-verify",
  "reqwest",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-deep-link",
@@ -465,7 +469,7 @@ dependencies = [
 
 [[package]]
 name = "barqbeam-types"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "chrono",
  "dirs 6.0.0",

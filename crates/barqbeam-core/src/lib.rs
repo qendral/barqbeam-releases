@@ -1430,6 +1430,48 @@ impl BarqBeamCore {
         .await
     }
 
+    pub async fn resolve_hoster_file(
+        &self,
+        url: &str,
+    ) -> Result<Option<crate::media::hosters::ResolvedHosterFile>, BarqBeamError> {
+        crate::media::hosters::resolve_hoster_file(self.download_manager.client(), url).await
+    }
+
+    pub async fn resolve_vimeo_url(
+        &self,
+        url: &str,
+    ) -> Result<barqbeam_types::DetectedMedia, BarqBeamError> {
+        crate::media::hosters::resolve_vimeo_url(self.download_manager.client(), url).await
+    }
+
+    pub async fn resolve_soundcloud_url(
+        &self,
+        url: &str,
+    ) -> Result<barqbeam_types::DetectedMedia, BarqBeamError> {
+        crate::media::hosters::resolve_soundcloud_url(self.download_manager.client(), url).await
+    }
+
+    pub async fn list_youtube_subtitles(
+        &self,
+        url: &str,
+    ) -> Result<Vec<crate::media::hosters::SubtitleTrack>, BarqBeamError> {
+        crate::media::hosters::fetch_youtube_subtitle_tracks(self.download_manager.client(), url)
+            .await
+    }
+
+    pub async fn fetch_subtitle_formatted(
+        &self,
+        track_url: &str,
+        format: &str,
+    ) -> Result<String, BarqBeamError> {
+        crate::media::hosters::download_subtitle_formatted(
+            self.download_manager.client(),
+            track_url,
+            format,
+        )
+        .await
+    }
+
     /// Download an HLS or DASH stream (backwards-compatible helper).
     pub async fn download_hls_stream(
         &self,

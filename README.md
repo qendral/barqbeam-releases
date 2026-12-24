@@ -50,14 +50,15 @@
   <img src="screenshots/voltget-home.png" alt="BarqBeam Main Interface" width="900" />
 </p>
 
-> New in [v1.1.0](https://github.com/qendral/barqbeam-releases/releases/tag/v1.1.0): VoltGet is now BarqBeam and is open source under the [MIT License](LICENSE). Upgrades migrate your existing download history, queues, and settings automatically.
+> New in [v1.2.0](https://github.com/qendral/barqbeam-releases/releases/tag/v1.2.0): Complete visual refresh with Solar Icons, a new 2-column New Download composer, Bento Settings cards, 10 new zero-bloat features (MediaFire/Pixeldrain/GoFile, SoundCloud, Vimeo, YouTube `.SRT`/`.VTT` subtitles, SHA-256/MD5 verifier, disk space indicator, keep PC awake, optional clipboard monitor, auto-subfolder by domain, retry failed & export URL list), plus window drag/flicker and idle RAM fixes. Open source under the [MIT License](LICENSE).
 
 ---
 
 ## Highlights
 
 - Split downloads across 1 to 32 HTTP `Range` segments. Idle workers take remaining bytes from slower ones, and stalled connections retry after 12s. Each worker writes straight to disk, with no merge pause at the end.
-- Save media from YouTube (SABR, MP4 and WebM up to 4K/8K), HLS with AES-128 decryption, DASH, MEGA, and playlists. Built-in Rust muxers handle MP4, WebM/EBML, and TS-to-MP4 output without FFmpeg or yt-dlp.
+- Save media from YouTube (SABR, MP4 and WebM up to 4K/8K + `.SRT`/`.VTT` subtitles), Vimeo, SoundCloud, HLS with AES-128 decryption, DASH, MEGA, and playlists. Direct host resolvers handle MediaFire, Pixeldrain, and GoFile automatically. Built-in Rust muxers handle MP4, WebM/EBML, and TS-to-MP4 output without FFmpeg or yt-dlp.
+- Verify downloaded files with streaming `SHA-256` / `MD5` checksums, check live free disk space before downloading, keep Windows awake while transferring, optionally monitor your clipboard or group downloads by domain subfolder, retry all failed items, and export your URL list to `.txt`.
 - Refresh an expired URL with updated cookies and headers, then resume your download from the last saved byte.
 - Forward active browser cookies and store Basic Auth logins for protected sites.
 - Capture videos, Reels, audio, images, and links with the bundled MV3 extension for Chrome, Edge, Brave, and Firefox. Select text on any page, right-click, and send every link inside to BarqBeam.
@@ -101,16 +102,16 @@ BarqBeam originated as a fork of [DLMan](https://github.com/novincode/dlman) (No
 
 ## Screenshots
 
-| YouTube Watch (14 qualities) | YouTube Home (compact pill) |
+| YouTube Watch (14 qualities + New Download) | YouTube Home (18 qualities) |
 | :---: | :---: |
 | ![BarqBeam YouTube Watch Overlay](screenshots/voltget-youtube-watch.jpg) | ![BarqBeam YouTube Home Pill](screenshots/voltget-youtube-home.jpg) |
-| Pick MP4 or WebM qualities and file sizes on the player. | Stays compact and keeps player controls clear. |
+| Pick MP4 or WebM qualities and file sizes directly on the player and in the New Download composer. | Compact floating pill and quality list on the YouTube home feed. |
 
-### Core Process Usage
+### Memory Usage in Task Manager
 
 <p align="center">
-  <img src="screenshots/voltget-ram.png" alt="BarqBeam Core RAM Usage" width="840" /><br />
-  <sub>The core <code>BarqBeam</code> Rust process in Task Manager (~10.0 MB RAM, 0.2% CPU) during a 2.3 Mbps download. Open windows run separate WebView2 renderer processes, which unload automatically when you minimize BarqBeam to the system tray.</sub>
+  <img src="screenshots/voltget-ram.png" alt="BarqBeam Memory Usage" width="840" /><br />
+  <sub><code>BarqBeam (5)</code> using <code>70.6 MB</code> total RAM across all 5 processes in Task Manager — even with a paused segmented download popup open (0.7% CPU). Closing the main window unloads WebView2 while downloads continue in the system tray.</sub>
 </p>
 
 ---
@@ -165,5 +166,5 @@ Yes. BarqBeam is open source under the <a href="LICENSE">MIT License</a>, with n
 ---
 
 <p align="center">
-  <sub>© 2026 BarqBeam · qendral · MIT License</sub>
+  <sub>© 2026 BarqBeam · qendral · MIT License · Icons: Solar Icons by 480 Design (CC BY 4.0) · <a href="THIRD_PARTY_NOTICES.md">Third-Party Notices</a></sub>
 </p>

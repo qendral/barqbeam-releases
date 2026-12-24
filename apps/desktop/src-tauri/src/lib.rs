@@ -270,6 +270,12 @@ pub fn run() {
             commands::clear_all_downloads,
             commands::get_extension_path,
             commands::open_extension_folder,
+            commands::compute_file_checksum,
+            commands::get_free_disk_space,
+            commands::set_keep_awake,
+            commands::resolve_hoster_url,
+            commands::list_video_subtitles,
+            commands::download_subtitle,
             fast_updater::fast_install_update,
         ])
         .on_window_event(|window, event| {
@@ -292,15 +298,34 @@ pub fn run() {
                     }
                 }
                 WindowEvent::Focused(focused) => {
-                    if window.label() == "main" {
+                    if window.label() == "main"
+                        || window
+                            .label()
+                            .starts_with(window_manager::INTAKE_WINDOW_PREFIX)
+                    {
                         #[cfg(windows)]
-                        webview_memory::on_main_focused(window.app_handle(), *focused);
+                        webview_memory::on_window_focused(
+                            window.app_handle(),
+                            window.label(),
+                            *focused,
+                        );
                     }
                 }
                 WindowEvent::Resized(size) => {
                     if window.label() == "main" && size.width == 0 && size.height == 0 {
                         #[cfg(windows)]
                         webview_memory::on_main_minimized(window.app_handle());
+                    } else if size.width > 0
+                        && size.height > 0
+                        && (window.label() == "main"
+                            || window
+                                .label()
+                                .starts_with(window_manager::INTAKE_WINDOW_PREFIX))
+                    {
+                        #[cfg(windows)]
+                        if let Some(wv) = window.app_handle().get_webview_window(window.label()) {
+                            native_popup::sync_webview_window_corners(&wv, 18.0, false);
+                        }
                     }
                 }
                 WindowEvent::Destroyed => {

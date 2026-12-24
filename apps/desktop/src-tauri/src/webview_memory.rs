@@ -165,27 +165,39 @@ fn trim_webview_tree_working_set() {
     }
 }
 
+fn apply_memory_target_level_all(app: &AppHandle, low: bool) {
+    for win in app.webview_windows().values() {
+        apply_memory_target_level(win, low);
+    }
+}
+
+fn any_window_focused(app: &AppHandle) -> bool {
+    app.webview_windows()
+        .values()
+        .any(|w| w.is_focused().unwrap_or(false))
+}
+
 fn schedule_idle_reduction(app: AppHandle, gen: u64, initial_delay: Duration) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(initial_delay).await;
         if IDLE_GEN.load(Ordering::SeqCst) != gen {
             return;
         }
-
-        let Some(win) = app.get_webview_window("main") else {
+        if app.webview_windows().is_empty() || any_window_focused(&app) {
             return;
-        };
-        IS_LOW_MEM.store(true, Ordering::SeqCst);
-        apply_memory_target_level(&win, true);
+        }
 
-        tokio::time::sleep(Duration::from_millis(1500)).await;
-        if IDLE_GEN.load(Ordering::SeqCst) != gen || app.get_webview_window("main").is_none() {
+        IS_LOW_MEM.store(true, Ordering::SeqCst);
+        apply_memory_target_level_all(&app, true);
+
+        tokio::time::sleep(Duration::from_millis(1000)).await;
+        if IDLE_GEN.load(Ordering::SeqCst) != gen || app.webview_windows().is_empty() || any_window_focused(&app) {
             return;
         }
         trim_webview_tree_working_set();
 
-        tokio::time::sleep(Duration::from_secs(20)).await;
-        if IDLE_GEN.load(Ordering::SeqCst) != gen || app.get_webview_window("main").is_none() {
+        tokio::time::sleep(Duration::from_secs(8)).await;
+        if IDLE_GEN.load(Ordering::SeqCst) != gen || app.webview_windows().is_empty() || any_window_focused(&app) {
             return;
         }
         trim_webview_tree_working_set();
@@ -204,7 +216,7 @@ pub fn on_main_created(app: &AppHandle) {
         apply_memory_target_level(&win, false);
 
         let settle_gen = IDLE_GEN.load(Ordering::SeqCst);
-        tokio::time::sleep(Duration::from_millis(7500)).await;
+        tokio::time::sleep(Duration::from_millis(4000)).await;
         if IDLE_GEN.load(Ordering::SeqCst) != settle_gen {
             return;
         }
@@ -218,22 +230,28 @@ pub fn on_main_created(app: &AppHandle) {
     });
 }
 
-/// Switches `"main"` between `Normal` (on focus) and debounced `Low` + working-set trim
-/// (on unfocus).
-pub fn on_main_focused(app: &AppHandle, focused: bool) {
+/// Switches focused window back to `Normal`, and shifts all open WebView2 windows
+/// to `Low` + trims their working set once none of BarqBeam's windows are focused.
+pub fn on_window_focused(app: &AppHandle, label: &str, focused: bool) {
     let gen = IDLE_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     if focused {
-        if IS_LOW_MEM.swap(false, Ordering::SeqCst) {
-            if let Some(win) = app.get_webview_window("main") {
-                apply_memory_target_level(&win, false);
-            }
+        IS_LOW_MEM.store(false, Ordering::SeqCst);
+        if let Some(win) = app.get_webview_window(label) {
+            apply_memory_target_level(&win, false);
         }
     } else {
-        schedule_idle_reduction(app.clone(), gen, Duration::from_secs(4));
+        schedule_idle_reduction(app.clone(), gen, Duration::from_millis(1500));
     }
 }
 
-/// Aggressively drops `"main"` memory usage shortly after minimizing to taskbar.
+/// Switches `"main"` between `Normal` (on focus) and debounced `Low` + working-set trim
+/// (on unfocus). Kept for existing callers.
+#[allow(dead_code)]
+pub fn on_main_focused(app: &AppHandle, focused: bool) {
+    on_window_focused(app, "main", focused);
+}
+
+/// Aggressively drops memory usage shortly after minimizing to taskbar.
 pub fn on_main_minimized(app: &AppHandle) {
     let gen = IDLE_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     schedule_idle_reduction(app.clone(), gen, Duration::from_secs(1));

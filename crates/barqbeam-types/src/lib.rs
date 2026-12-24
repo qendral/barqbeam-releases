@@ -346,6 +346,12 @@ pub struct Settings {
     /// (~10-15 MB total RAM without spawning WebView2) instead of the HTML/WebView2 popup.
     #[serde(default)]
     pub native_progress_popup: bool,
+    #[serde(default)]
+    pub keep_awake_while_downloading: bool,
+    #[serde(default)]
+    pub clipboard_monitor: bool,
+    #[serde(default)]
+    pub auto_subfolder_by_domain: bool,
     pub start_on_boot: bool,
     pub browser_integration_port: u16,
     pub remember_last_path: bool,
@@ -445,6 +451,9 @@ impl Default for Settings {
             dev_mode: false,
             minimize_to_tray: true,
             native_progress_popup: false,
+            keep_awake_while_downloading: false,
+            clipboard_monitor: false,
+            auto_subfolder_by_domain: false,
             start_on_boot: false,
             browser_integration_port: 7899,
             remember_last_path: true,

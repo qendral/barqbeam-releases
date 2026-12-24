@@ -37,8 +37,8 @@ export function MainContent() {
   }, [baseFilteredDownloads, selectedQueueId, selectedCategoryId, categories]);
 
   return (
-    <div 
-      className="flex flex-col h-full min-w-0" 
+    <section
+      className="flex flex-col h-full min-w-0 rounded-2xl border bg-card/80 shadow-sm overflow-hidden"
       data-global-context-area
       onContextMenu={handleContextMenu}
     >
@@ -56,6 +56,6 @@ export function MainContent() {
           <EmptyState hasAnyDownloads={hasDownloads} />
         )}
       </div>
-    </div>
+    </section>
   );
 }

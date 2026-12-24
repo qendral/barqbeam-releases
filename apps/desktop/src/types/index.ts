@@ -99,6 +99,9 @@ export interface Settings {
   dev_mode: boolean;
   minimize_to_tray: boolean;
   native_progress_popup?: boolean;
+  keep_awake_while_downloading?: boolean;
+  clipboard_monitor?: boolean;
+  auto_subfolder_by_domain?: boolean;
   start_on_boot: boolean;
   browser_integration_port: number;
   remember_last_path: boolean;

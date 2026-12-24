@@ -1,5 +1,9 @@
 import { useState, useEffect } from 'react';
-import { Heart, RefreshCw, ExternalLink, Sparkles } from 'lucide-react';
+import {
+  RestartIcon as RefreshCw,
+  SquareTopDownIcon as ExternalLink,
+  StarsIcon as Sparkles,
+} from '@solar-icons/react/linear';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
 import {
@@ -68,32 +72,38 @@ export function AboutDialog() {
 
   return (
     <Dialog open={showAboutDialog} onOpenChange={setShowAboutDialog}>
-      <DialogContent className="max-w-md">
-        <DialogHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <img src="/barqbeam-logo.png" alt="BarqBeam" className="h-20 w-20 object-contain drop-shadow-[0_0_16px_rgba(56,189,248,0.5)]" />
+      <DialogContent className="max-w-sm p-7">
+        <DialogHeader className="text-center items-center">
+          <div className="mb-4 p-3 rounded-3xl bg-primary/10 border border-primary/20">
+            <img
+              src="/barqbeam-logo.png"
+              alt="BarqBeam"
+              className="h-16 w-16 rounded-2xl object-cover"
+            />
           </div>
-          <DialogTitle className="text-2xl text-center">BarqBeam</DialogTitle>
-          <DialogDescription className="text-center">
+          <DialogTitle className="text-xl font-semibold text-center">BarqBeam</DialogTitle>
+          <DialogDescription className="text-center text-xs">
             {t('about.subtitle')}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-4">
-          <div className="text-center">
-            <p className="text-muted-foreground text-sm">{t('about.version', { version })}</p>
+        <div className="space-y-4 pt-2">
+          <div className="flex justify-center">
+            <span className="inline-flex items-center px-3 py-1 rounded-full bg-muted text-muted-foreground text-xs font-medium tabular-nums">
+              {t('about.version', { version })}
+            </span>
           </div>
 
           {/* Update Check Section */}
-          <div className="flex flex-col items-center gap-2">
+          <div className="flex flex-col items-center gap-2.5 rounded-2xl border border-border/70 bg-background/60 p-3.5">
             <Button
-              variant="ghost"
+              variant="secondary"
               size="sm"
               className="gap-2"
               onClick={handleCheckForUpdates}
               disabled={isCheckingUpdate}
             >
-              <RefreshCw className={`h-4 w-4 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
               {isCheckingUpdate ? t('about.checking') : t('about.checkUpdates')}
             </Button>
             
@@ -101,8 +111,8 @@ export function AboutDialog() {
               <div className="text-center">
                 {updateInfo.hasUpdate ? (
                   <div className="space-y-2">
-                    <div className="flex items-center justify-center gap-2 text-sm text-green-600 dark:text-green-400">
-                      <Sparkles className="h-4 w-4" />
+                    <div className="flex items-center justify-center gap-1.5 text-xs text-emerald-500 font-medium">
+                      <Sparkles className="h-3.5 w-3.5" />
                       <span>{t('about.newVersion', { version: updateInfo.latestVersion })}</span>
                     </div>
                     <Button
@@ -112,14 +122,14 @@ export function AboutDialog() {
                       onClick={handleOpenReleasePage}
                       disabled={isInstalling}
                     >
-                      <ExternalLink className="h-4 w-4" />
+                      <ExternalLink className="h-3.5 w-3.5" />
                       {isInstalling
                         ? `${installProgress ?? 0}%`
                         : t('about.downloadUpdate')}
                     </Button>
                   </div>
                 ) : (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {t('about.upToDate')}
                   </p>
                 )}
@@ -127,16 +137,18 @@ export function AboutDialog() {
             )}
           </div>
 
-          <div className="text-center text-sm text-muted-foreground">
+          <div className="text-center text-xs text-muted-foreground leading-relaxed">
             <p>{t('about.tagline1')}</p>
             <p>{t('about.tagline2')}</p>
           </div>
 
-          <div className="text-center text-xs text-muted-foreground pt-4">
-            <p className="flex items-center justify-center gap-1">
-              {t('about.madeWithPre')} <Heart className="h-3 w-3 text-red-500" /> {t('about.madeWithPost')}
+          <div className="text-center text-[11px] text-muted-foreground pt-3 border-t border-border/60 space-y-1">
+            <p className="font-medium text-foreground/80">
+              BarqBeam · MIT License · Built by qendral
             </p>
-            <p className="mt-1">{t('about.copyright')}</p>
+            <p className="text-[10px] text-muted-foreground">
+              Icons: Solar Icons by 480 Design (CC BY 4.0)
+            </p>
           </div>
         </div>
       </DialogContent>

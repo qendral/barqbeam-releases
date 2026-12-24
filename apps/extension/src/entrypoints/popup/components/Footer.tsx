@@ -1,4 +1,8 @@
-import { Settings, ExternalLink, Loader2 } from 'lucide-react';
+import {
+  SettingsMinimalisticIcon as Settings,
+  SquareTopDownIcon as ExternalLink,
+} from '@solar-icons/react/linear';
+import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 
 export function Footer() {
@@ -63,11 +67,12 @@ export function Footer() {
   };
 
   return (
-    <footer className="flex items-center justify-between px-4 py-2 border-t bg-card">
+    <footer className="flex items-center justify-between px-2 py-1.5 rounded-2xl border bg-card">
       <button
+        type="button"
         onClick={openBarqBeam}
         disabled={isOpening}
-        className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors disabled:opacity-50"
       >
         {isOpening ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -76,10 +81,11 @@ export function Footer() {
         )}
         Open BarqBeam
       </button>
-      
+
       <button
+        type="button"
         onClick={openOptions}
-        className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors"
       >
         <Settings className="w-3.5 h-3.5" />
         Settings

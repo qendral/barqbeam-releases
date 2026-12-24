@@ -1,18 +1,18 @@
 import { useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  ChevronDown,
-  ChevronRight,
-  Plus,
-  ListTodo,
-  MoreHorizontal,
-  Edit,
-  Palette,
-  Trash2,
-  Play,
-  Pause,
-  Clock,
-} from "lucide-react";
+  AltArrowDownIcon as ChevronDown,
+  AltArrowRightIcon as ChevronRight,
+  AddIcon as Plus,
+  ChecklistMinimalisticIcon as ListTodo,
+  MenuDotsIcon as MoreHorizontal,
+  Pen2Icon as Edit,
+  PaletteRoundIcon as Palette,
+  TrashBinTrashIcon as Trash2,
+  PlayIcon as Play,
+  PauseIcon as Pause,
+  ClockCircleIcon as Clock,
+} from "@solar-icons/react/linear";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
@@ -89,16 +89,18 @@ export function QueueList() {
         {/* Header */}
         <button
           onClick={() => setExpanded(!expanded)}
-          className="flex items-center gap-1 w-full px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+          className="flex items-center gap-1.5 w-full px-2.5 py-1.5 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
         >
           {expanded ? (
-            <ChevronDown className="h-3 w-3" />
+            <ChevronDown className="h-3.5 w-3.5" />
           ) : (
-            <ChevronRight className="h-3 w-3" />
+            <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
           )}
-          <ListTodo className="h-3 w-3 mr-1" />
-          <span className="uppercase">{t('sidebar.queues')}</span>
-          <span className="ml-auto text-xs opacity-60">{queues.length}</span>
+          <ListTodo className="h-3.5 w-3.5 me-0.5" />
+          <span>{t('sidebar.queues')}</span>
+          <span className="ms-auto text-[10px] tabular-nums px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground">
+            {queues.length}
+          </span>
         </button>
 
         {/* Queue Items */}
@@ -111,22 +113,22 @@ export function QueueList() {
               transition={{ duration: 0.2 }}
               className="overflow-hidden"
             >
-              <div className="mt-1 space-y-0.5">
+              <div className="mt-1.5 space-y-1">
                 {/* All Downloads */}
                 <div
                   onClick={() => setSelectedQueue(null)}
                   className={cn(
-                    "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer transition-colors group",
+                    "relative flex items-center gap-2.5 px-2.5 py-2 rounded-xl cursor-pointer transition-colors group border",
                     selectedQueueId === null
-                      ? "bg-primary/10 text-foreground"
-                      : "hover:bg-accent text-muted-foreground hover:text-foreground"
+                      ? "bg-primary/10 text-foreground border-primary/25"
+                      : "border-transparent hover:bg-accent/70 text-muted-foreground hover:text-foreground"
                   )}
                 >
                   <div
-                    className="w-2.5 h-2.5 rounded-sm shrink-0"
-                    style={{ backgroundColor: "#6b7280" }}
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: selectedQueueId === null ? "hsl(var(--primary))" : "#6b7280" }}
                   />
-                  <span className="text-sm truncate flex-1">{t('sidebar.allDownloads')}</span>
+                  <span className="text-xs font-medium truncate flex-1">{t('sidebar.allDownloads')}</span>
                 </div>
 
                 {/* Individual Queues */}
@@ -150,10 +152,10 @@ export function QueueList() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="w-full justify-start h-7 text-xs text-muted-foreground hover:text-foreground"
+                  className="w-full justify-start h-8 rounded-xl text-xs text-muted-foreground hover:text-foreground hover:bg-accent/60"
                   onClick={handleAddQueue}
                 >
-                  <Plus className="h-3 w-3 mr-2" />
+                  <Plus className="h-3.5 w-3.5 me-2" />
                   {t('queues.addQueue')}
                 </Button>
               </div>
@@ -243,28 +245,28 @@ function QueueItem({
         <div
           onClick={onClick}
           className={cn(
-            "flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer transition-all group",
+            "relative flex items-center gap-2.5 px-2.5 py-2 rounded-xl cursor-pointer transition-colors group border",
             isSelected
-              ? "bg-primary/10 text-foreground"
-              : "hover:bg-accent text-muted-foreground hover:text-foreground",
+              ? "bg-primary/10 text-foreground border-primary/25"
+              : "border-transparent hover:bg-accent/70 text-muted-foreground hover:text-foreground",
           )}
         >
           {/* Color indicator or icon */}
           {queue.icon ? (
-            <span className="text-sm">{queue.icon}</span>
+            <span className="text-sm shrink-0">{queue.icon}</span>
           ) : (
             <div
-              className="w-2.5 h-2.5 rounded-sm shrink-0"
+              className="w-2.5 h-2.5 rounded-full shrink-0"
               style={{ backgroundColor: queue.color }}
             />
           )}
 
           {/* Name */}
-          <span className="text-sm truncate flex-1">{queue.name}</span>
+          <span className="text-xs font-medium truncate flex-1">{queue.name}</span>
 
           {/* Scheduled start countdown */}
           {timeUntil && (
-            <span className="flex items-center gap-1 text-[10px] text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded" title={t('queues.timeUntilStart')}>
+            <span className="flex items-center gap-1 text-[10px] tabular-nums text-muted-foreground bg-muted/70 px-1.5 py-0.5 rounded-full" title={t('queues.timeUntilStart')}>
               <Clock className="h-3 w-3" />
               {timeUntil}
             </span>
@@ -276,13 +278,13 @@ function QueueItem({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-5 w-5 opacity-0 group-hover:opacity-100 transition-opacity"
+                className="h-6 w-6 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
                 onClick={(e) => e.stopPropagation()}
               >
-                <MoreHorizontal className="h-3 w-3" />
+                <MoreHorizontal className="h-3.5 w-3.5" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="rounded-xl">
               {renderMenuItems(true)}
             </DropdownMenuContent>
           </DropdownMenu>

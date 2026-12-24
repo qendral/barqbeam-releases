@@ -61,9 +61,9 @@ export function DownloadList({ downloads }: DownloadListProps) {
   const virtualizer = useVirtualizer({
     count: downloads.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => 84, // Slightly larger to account for gap
+    estimateSize: () => 88, // Slightly larger to account for rounded card padding + gap
     overscan: 5,
-    gap: 6, // Small gap between items
+    gap: 8, // Breathing room between rounded cards
     measureElement: (element) => {
       return element.getBoundingClientRect().height;
     },
@@ -383,7 +383,7 @@ export function DownloadList({ downloads }: DownloadListProps) {
     <>
       <div
         ref={parentRef}
-        className="h-full overflow-auto focus:outline-none p-2 select-none"
+        className="h-full overflow-auto focus:outline-none p-3 select-none"
         tabIndex={0}
         onKeyDown={handleKeyDown}
         onPointerDown={handlePointerDown}
@@ -403,7 +403,7 @@ export function DownloadList({ downloads }: DownloadListProps) {
                 key={virtualItem.key}
                 data-index={virtualItem.index}
                 ref={virtualizer.measureElement}
-                className="absolute top-0 left-0 w-full min-w-0"
+                className="absolute top-0 start-0 w-full min-w-0"
                 style={{
                   transform: `translateY(${virtualItem.start}px)`,
                 }}
@@ -418,7 +418,7 @@ export function DownloadList({ downloads }: DownloadListProps) {
           {/* Rubber-band selection rectangle (content-space coords) */}
           {marqueeRect && (
             <div
-              className="pointer-events-none absolute z-20 rounded-sm border border-primary bg-primary/10"
+              className="pointer-events-none absolute z-20 rounded-xl border border-primary/70 bg-primary/10"
               style={{
                 left: `${marqueeRect.left}px`,
                 top: `${marqueeRect.top}px`,

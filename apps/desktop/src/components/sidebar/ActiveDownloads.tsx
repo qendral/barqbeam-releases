@@ -2,7 +2,14 @@ import { useState, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
-import { ChevronDown, ChevronRight, Download, Pause, Play, X } from "lucide-react";
+import {
+  AltArrowDownIcon as ChevronDown,
+  AltArrowRightIcon as ChevronRight,
+  DownloadMinimalisticIcon as Download,
+  PauseIcon as Pause,
+  PlayIcon as Play,
+  CloseIcon as X,
+} from "@solar-icons/react/linear";
 import { useTranslation } from "react-i18next";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
@@ -35,16 +42,18 @@ export function ActiveDownloads() {
       {/* Header */}
       <button
         onClick={() => setExpanded(!expanded)}
-        className="flex items-center gap-1 w-full px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+        className="flex items-center gap-1.5 w-full px-2.5 py-1.5 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
       >
         {expanded ? (
-          <ChevronDown className="h-3 w-3 flex-shrink-0" />
+          <ChevronDown className="h-3.5 w-3.5 flex-shrink-0" />
         ) : (
-          <ChevronRight className="h-3 w-3 flex-shrink-0" />
+          <ChevronRight className="h-3.5 w-3.5 flex-shrink-0 rtl:rotate-180" />
         )}
-        <Download className="h-3 w-3 mr-1 flex-shrink-0" />
-        <span className="truncate uppercase">{t('sidebar.active')}</span>
-        <span className="ml-auto text-xs opacity-60 flex-shrink-0">{activeDownloads.length}</span>
+        <Download className="h-3.5 w-3.5 me-0.5 flex-shrink-0" />
+        <span className="truncate">{t('sidebar.active')}</span>
+        <span className="ms-auto text-[10px] tabular-nums px-1.5 py-0.5 rounded-full bg-primary/15 text-primary flex-shrink-0">
+          {activeDownloads.length}
+        </span>
       </button>
 
       {/* Active Downloads */}
@@ -144,15 +153,15 @@ function ActiveDownloadItem({
   }, [id, updateStatus, t]);
 
   return (
-    <div className="px-2 py-1.5 rounded-md bg-card border group min-w-0 overflow-hidden">
+    <div className="px-2.5 py-2 rounded-xl bg-background/70 border border-border/70 hover:border-primary/30 transition-colors group min-w-0 overflow-hidden">
       {/* Filename */}
-      <div className="flex items-center gap-2 mb-1 min-w-0 overflow-hidden">
-        <span className="text-xs truncate flex-1 min-w-0 block" title={filename}>{filename}</span>
+      <div className="flex items-center gap-2 mb-1.5 min-w-0 overflow-hidden">
+        <span className="text-xs font-medium truncate flex-1 min-w-0 block" title={filename}>{filename}</span>
         <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
           <Button 
             variant="ghost" 
             size="icon" 
-            className="h-5 w-5"
+            className="h-6 w-6 rounded-full"
             onClick={handlePauseResume}
             title={isPaused ? t('common.resume') : t('common.pause')}
           >
@@ -165,7 +174,7 @@ function ActiveDownloadItem({
           <Button 
             variant="ghost" 
             size="icon" 
-            className="h-5 w-5"
+            className="h-6 w-6 rounded-full hover:text-destructive"
             onClick={handleCancel}
             title={t('common.cancel')}
           >
@@ -175,12 +184,12 @@ function ActiveDownloadItem({
       </div>
 
       {/* Progress */}
-      <Progress value={progress} className="h-1" />
+      <Progress value={progress} className="h-1.5 rounded-full" />
 
       {/* Stats */}
-      <div className="flex items-center justify-between mt-1 text-[10px] text-muted-foreground">
-        <span className="flex-shrink-0">{Math.round(progress)}%</span>
-        <span className={cn("truncate ml-2", isPaused && "text-yellow-500")}>
+      <div className="flex items-center justify-between mt-1.5 text-[10px] tabular-nums text-muted-foreground">
+        <span className="flex-shrink-0 font-medium">{Math.round(progress)}%</span>
+        <span className={cn("truncate ms-2", isPaused ? "text-amber-500" : "text-primary")}>
           {isPaused ? t('status.paused') : formatSpeed(speed)}
         </span>
       </div>

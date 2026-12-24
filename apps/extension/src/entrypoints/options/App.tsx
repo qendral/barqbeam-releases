@@ -3,17 +3,16 @@ import { settingsStorage } from '@/lib/storage';
 import type { ExtensionSettings } from '@/types';
 import { DEFAULT_EXTENSION_SETTINGS } from '@/types';
 import {
-  Download,
-  Settings,
-  Globe,
-  Zap,
-  Save,
-  RotateCcw,
-  CheckCircle,
-  X,
-  Plus,
-  FileType,
-} from 'lucide-react';
+  SettingsMinimalisticIcon as Settings,
+  GlobalIcon as Globe,
+  BoltIcon as Zap,
+  DisketteIcon as Save,
+  RestartIcon as RotateCcw,
+  CheckCircleIcon as CheckCircle,
+  CloseIcon as X,
+  AddIcon as Plus,
+  FileIcon as FileType,
+} from '@solar-icons/react/linear';
 
 export default function App() {
   const [settings, setSettings] = useState<ExtensionSettings | null>(null);
@@ -121,13 +120,15 @@ export default function App() {
       <div className="min-h-screen bg-background text-foreground">
         <div className="w-full max-w-4xl mx-auto py-8 px-6">
           {/* Header */}
-          <div className="flex items-center gap-3 mb-8">
-            <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center">
-              <Download className="w-7 h-7 text-primary-foreground" />
-            </div>
+          <div className="flex items-center gap-3.5 mb-7 p-4 rounded-2xl border bg-card shadow-sm">
+            <img
+              src="/icon/128.png"
+              alt="BarqBeam"
+              className="w-12 h-12 rounded-2xl object-cover ring-1 ring-primary/25 shrink-0"
+            />
             <div>
-              <h1 className="text-2xl font-bold">BarqBeam Extension Settings</h1>
-              <p className="text-muted-foreground">
+              <h1 className="text-xl font-semibold tracking-tight">BarqBeam Extension Settings</h1>
+              <p className="text-sm text-muted-foreground">
                 Configure browser interception, native auto-wake, and playlist capture
               </p>
             </div>
@@ -135,20 +136,20 @@ export default function App() {
 
           {/* Save notification */}
           {saved && (
-            <div className="mb-6 flex items-center gap-2 text-green-600 dark:text-green-400 bg-green-100 dark:bg-green-900/30 px-4 py-2 rounded-lg">
-              <CheckCircle className="w-5 h-5" />
-              <span>Settings saved successfully!</span>
+            <div className="mb-6 flex items-center gap-2 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-4 py-2.5 rounded-2xl">
+              <CheckCircle className="w-4 h-4 shrink-0" />
+              <span className="text-sm font-medium">Settings saved</span>
             </div>
           )}
 
           {/* General Settings */}
-          <section className="mb-8">
-            <h2 className="flex items-center gap-2 text-lg font-semibold mb-4">
-              <Settings className="w-5 h-5" />
+          <section className="mb-6">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground px-1 mb-2.5">
+              <Settings className="w-4 h-4" />
               General
             </h2>
 
-            <div className="space-y-4 bg-card border rounded-lg p-4">
+            <div className="space-y-4 bg-card border rounded-2xl p-5 shadow-sm">
               {/* Enabled */}
               <div className="flex items-center justify-between">
                 <div>
@@ -203,7 +204,7 @@ export default function App() {
                   onChange={(e) =>
                     updateSetting('port', parseInt(e.target.value) || 7899)
                   }
-                  className="w-24 px-3 py-1.5 text-sm bg-background border rounded-md focus:outline-none focus:ring-2 focus:ring-primary/50"
+                  className="w-24 px-3 py-1.5 text-sm bg-background border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50"
                 />
               </div>
 
@@ -220,7 +221,7 @@ export default function App() {
                   onChange={(e) =>
                     updateSetting('theme', e.target.value as ExtensionSettings['theme'])
                   }
-                  className="px-3 py-1.5 text-sm bg-background border rounded-md focus:outline-none focus:ring-2 focus:ring-primary/50"
+                  className="px-3 py-1.5 text-sm bg-background border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50"
                 >
                   <option value="system">System</option>
                   <option value="light">Light</option>
@@ -231,13 +232,13 @@ export default function App() {
           </section>
 
           {/* Behavior Settings */}
-          <section className="mb-8">
-            <h2 className="flex items-center gap-2 text-lg font-semibold mb-4">
-              <Zap className="w-5 h-5" />
+          <section className="mb-6">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground px-1 mb-2.5">
+              <Zap className="w-4 h-4" />
               Behavior
             </h2>
 
-            <div className="space-y-4 bg-card border rounded-lg p-4">
+            <div className="space-y-4 bg-card border rounded-2xl p-5 shadow-sm">
               {/* Fallback to Browser */}
               <div className="flex items-center justify-between">
                 <div>
@@ -337,7 +338,7 @@ export default function App() {
                   onChange={(e) =>
                     updateSetting('minInterceptSizeKb', Math.max(0, parseInt(e.target.value, 10) || 0))
                   }
-                  className="w-24 px-3 py-1.5 text-sm bg-background border rounded-md focus:outline-none focus:ring-2 focus:ring-primary/50"
+                  className="w-24 px-3 py-1.5 text-sm bg-background border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50"
                 />
               </div>
 
@@ -365,13 +366,13 @@ export default function App() {
           </section>
 
           {/* Disabled Sites */}
-          <section className="mb-8">
-            <h2 className="flex items-center gap-2 text-lg font-semibold mb-4">
-              <Globe className="w-5 h-5" />
+          <section className="mb-6">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground px-1 mb-2.5">
+              <Globe className="w-4 h-4" />
               Disabled Sites
             </h2>
 
-            <div className="bg-card border rounded-lg p-4">
+            <div className="bg-card border rounded-2xl p-5 shadow-sm">
               <p className="text-sm text-muted-foreground mb-4">
                 BarqBeam will not intercept downloads from these sites. Use wildcards
                 like *.example.com to match subdomains.
@@ -384,18 +385,18 @@ export default function App() {
                   onChange={(e) => setNewSite(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && addDisabledSite()}
                   placeholder="Enter hostname (e.g., example.com)"
-                  className="flex-1 px-3 py-2 text-sm bg-background border rounded-md focus:outline-none focus:ring-2 focus:ring-primary/50"
+                  className="flex-1 px-3.5 py-2 text-sm bg-background border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50"
                 />
                 <button
                   onClick={addDisabledSite}
-                  className="px-3 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+                  className="px-4 py-2 bg-primary text-primary-foreground rounded-full hover:bg-primary/90 transition-colors"
                 >
                   <Plus className="w-4 h-4" />
                 </button>
               </div>
 
               {settings.disabledSites.length === 0 ? (
-                <p className="text-sm text-muted-foreground italic">
+                <p className="text-sm text-muted-foreground">
                   No sites disabled
                 </p>
               ) : (
@@ -403,12 +404,12 @@ export default function App() {
                   {settings.disabledSites.map((site) => (
                     <div
                       key={site}
-                      className="flex items-center justify-between bg-muted/50 px-3 py-2 rounded-md"
+                      className="flex items-center justify-between bg-muted/50 px-3.5 py-2 rounded-xl"
                     >
                       <span className="text-sm">{site}</span>
                       <button
                         onClick={() => removeDisabledSite(site)}
-                        className="p-1 hover:bg-destructive/20 rounded transition-colors text-muted-foreground hover:text-destructive"
+                        className="p-1 hover:bg-destructive/20 rounded-full transition-colors text-muted-foreground hover:text-destructive"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -420,16 +421,16 @@ export default function App() {
           </section>
 
           {/* File Patterns */}
-          <section className="mb-8">
-            <h2 className="flex items-center gap-2 text-lg font-semibold mb-4">
-              <FileType className="w-5 h-5" />
+          <section className="mb-6">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-muted-foreground px-1 mb-2.5">
+              <FileType className="w-4 h-4" />
               File Patterns
             </h2>
 
-            <div className="bg-card border rounded-lg p-4">
+            <div className="bg-card border rounded-2xl p-5 shadow-sm">
               <p className="text-sm text-muted-foreground mb-4">
                 File extensions that will be intercepted when auto-intercept is
-                enabled. Add extensions like <code className="px-1 bg-muted rounded">.pdf</code> or patterns like <code className="px-1 bg-muted rounded">*.zip</code>.
+                enabled. Add extensions like <code className="px-1.5 py-0.5 bg-muted rounded-md">.pdf</code> or patterns like <code className="px-1.5 py-0.5 bg-muted rounded-md">*.zip</code>.
               </p>
 
               <div className="flex gap-2 mb-4">
@@ -439,18 +440,18 @@ export default function App() {
                   onChange={(e) => setNewPattern(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && addPattern()}
                   placeholder="Enter extension (e.g., .pdf, .zip)"
-                  className="flex-1 px-3 py-2 text-sm bg-background border rounded-md focus:outline-none focus:ring-2 focus:ring-primary/50"
+                  className="flex-1 px-3.5 py-2 text-sm bg-background border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/50"
                 />
                 <button
                   onClick={addPattern}
-                  className="px-3 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+                  className="px-4 py-2 bg-primary text-primary-foreground rounded-full hover:bg-primary/90 transition-colors"
                   title="Add pattern"
                 >
                   <Plus className="w-4 h-4" />
                 </button>
                 <button
                   onClick={resetPatterns}
-                  className="px-3 py-2 bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/80 transition-colors text-sm"
+                  className="px-4 py-2 bg-secondary text-secondary-foreground rounded-full hover:bg-secondary/80 transition-colors text-sm"
                   title="Reset to defaults"
                 >
                   <RotateCcw className="w-4 h-4" />
@@ -461,12 +462,12 @@ export default function App() {
                 {settings.interceptPatterns.map((pattern) => (
                   <span
                     key={pattern}
-                    className="group flex items-center gap-1 px-2 py-1 bg-muted text-sm rounded-md hover:bg-muted/80 transition-colors"
+                    className="group flex items-center gap-1 px-3 py-1 bg-muted text-xs font-medium rounded-full hover:bg-muted/80 transition-colors"
                   >
                     {pattern}
                     <button
                       onClick={() => removePattern(pattern)}
-                      className="ml-1 p-0.5 rounded hover:bg-destructive/20 hover:text-destructive transition-colors opacity-50 group-hover:opacity-100"
+                      className="ms-0.5 p-0.5 rounded-full hover:bg-destructive/20 hover:text-destructive transition-colors opacity-60 group-hover:opacity-100"
                       title={`Remove ${pattern}`}
                     >
                       <X className="w-3 h-3" />
@@ -476,7 +477,7 @@ export default function App() {
               </div>
 
               {settings.interceptPatterns.length === 0 && (
-                <p className="text-sm text-muted-foreground italic mt-2">
+                <p className="text-sm text-muted-foreground mt-2">
                   No patterns defined - all downloads will be intercepted
                 </p>
               )}
@@ -487,14 +488,14 @@ export default function App() {
           <div className="flex items-center gap-3">
             <button
               onClick={handleSave}
-              className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors"
+              className="flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-full hover:bg-primary/90 transition-colors font-medium text-sm"
             >
               <Save className="w-4 h-4" />
               Save Settings
             </button>
             <button
               onClick={handleReset}
-              className="flex items-center gap-2 px-4 py-2 bg-secondary text-secondary-foreground rounded-md hover:bg-secondary/80 transition-colors"
+              className="flex items-center gap-2 px-5 py-2.5 bg-secondary text-secondary-foreground rounded-full hover:bg-secondary/80 transition-colors font-medium text-sm"
             >
               <RotateCcw className="w-4 h-4" />
               Reset to Defaults

@@ -31,6 +31,11 @@ export function MultiProgressView({
   });
   const trackedIdsRef = useRef<Set<string>>(new Set(initialDownloads.map((d) => d.id)));
   const normHint = useMemo(() => normDir(folderHint), [folderHint]);
+  const hasActiveDownloads = useMemo(() => {
+    const list = Array.from(rows.values());
+    if (expectedCount !== undefined && list.length < expectedCount) return true;
+    return list.some((d) => d.status === 'downloading' || d.status === 'pending');
+  }, [rows, expectedCount]);
 
   const syncFromBackend = useCallback(async () => {
     try {
@@ -161,16 +166,20 @@ export function MultiProgressView({
       if (!disposed) syncFromBackend();
     });
 
-    const timer = window.setInterval(() => {
-      if (!disposed) syncFromBackend();
-    }, 1500);
-
     return () => {
       disposed = true;
-      window.clearInterval(timer);
       unlisteners.forEach((fn) => fn());
     };
   }, [normHint, syncFromBackend]);
+
+  // Only poll as a safety net while at least one tracked download is actively running or expected.
+  useEffect(() => {
+    if (!hasActiveDownloads) return;
+    const timer = window.setInterval(() => {
+      syncFromBackend();
+    }, 1500);
+    return () => window.clearInterval(timer);
+  }, [hasActiveDownloads, syncFromBackend]);
 
   const list = useMemo(() => Array.from(rows.values()), [rows]);
   const totalCount = Math.max(list.length, expectedCount ?? 0);
@@ -180,8 +189,8 @@ export function MultiProgressView({
   const targetFolder = list[0]?.destination || folderHint || '';
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-slate-950 text-slate-100 p-4 select-none overflow-hidden">
-      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800/80 shrink-0">
+    <div className="h-screen w-screen flex flex-col bg-background text-foreground p-4 select-none overflow-hidden border border-border/80">
+      <div data-tauri-drag-region className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800/80 shrink-0 cursor-move">
         <div className="min-w-0">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-blue-400">
             BarqBeam · {completedCount} / {totalCount} Completed

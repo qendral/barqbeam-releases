@@ -154,6 +154,15 @@ impl DownloadDatabase {
             .await
             .ok();
 
+        // Migrations: Add keep-awake, clipboard monitor, and domain subfolder toggles (default false)
+        for alter_sql in [
+            "ALTER TABLE settings ADD COLUMN keep_awake_while_downloading INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE settings ADD COLUMN clipboard_monitor INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE settings ADD COLUMN auto_subfolder_by_domain INTEGER NOT NULL DEFAULT 0",
+        ] {
+            sqlx::query(alter_sql).execute(pool).await.ok();
+        }
+
         // Migration: Add temp-storage policy column (JSON; NULL = default "auto")
         sqlx::query("ALTER TABLE settings ADD COLUMN temp_storage TEXT")
             .execute(pool)
@@ -608,6 +617,18 @@ impl DownloadDatabase {
                         .try_get::<i64, _>("native_progress_popup")
                         .unwrap_or(0)
                         != 0,
+                    keep_awake_while_downloading: row
+                        .try_get::<i64, _>("keep_awake_while_downloading")
+                        .unwrap_or(0)
+                        != 0,
+                    clipboard_monitor: row
+                        .try_get::<i64, _>("clipboard_monitor")
+                        .unwrap_or(0)
+                        != 0,
+                    auto_subfolder_by_domain: row
+                        .try_get::<i64, _>("auto_subfolder_by_domain")
+                        .unwrap_or(0)
+                        != 0,
                     start_on_boot: row.get::<i64, _>("start_on_boot") != 0,
                     browser_integration_port: row.get::<i64, _>("browser_integration_port") as u16,
                     remember_last_path: row.get::<i64, _>("remember_last_path") != 0,
@@ -656,8 +677,9 @@ impl DownloadDatabase {
                 id, default_download_path, max_concurrent_downloads, default_segments,
                 global_speed_limit, theme, dev_mode, minimize_to_tray, start_on_boot,
                 browser_integration_port, remember_last_path, max_retries, retry_delay_seconds,
-                proxy_settings, language, font, temp_storage, native_progress_popup
-            ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                proxy_settings, language, font, temp_storage, native_progress_popup,
+                keep_awake_while_downloading, clipboard_monitor, auto_subfolder_by_domain
+            ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 default_download_path = excluded.default_download_path,
                 max_concurrent_downloads = excluded.max_concurrent_downloads,
@@ -675,7 +697,10 @@ impl DownloadDatabase {
                 language = excluded.language,
                 font = excluded.font,
                 temp_storage = excluded.temp_storage,
-                native_progress_popup = excluded.native_progress_popup
+                native_progress_popup = excluded.native_progress_popup,
+                keep_awake_while_downloading = excluded.keep_awake_while_downloading,
+                clipboard_monitor = excluded.clipboard_monitor,
+                auto_subfolder_by_domain = excluded.auto_subfolder_by_domain
             "#,
         )
         .bind(settings.default_download_path.to_string_lossy().to_string())
@@ -695,6 +720,9 @@ impl DownloadDatabase {
         .bind(&settings.font)
         .bind(temp_storage_json)
         .bind(if settings.native_progress_popup { 1i64 } else { 0i64 })
+        .bind(if settings.keep_awake_while_downloading { 1i64 } else { 0i64 })
+        .bind(if settings.clipboard_monitor { 1i64 } else { 0i64 })
+        .bind(if settings.auto_subfolder_by_domain { 1i64 } else { 0i64 })
         .execute(&self.pool)
         .await?;
         

@@ -14,9 +14,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/v6/latest-release.svg" alt="Latest Release" /></a><br />
+  <a href="https://github.com/qendral/voltget-releases/releases/latest"><img src="screenshots/badges/v7/latest-release.svg" alt="Latest Release" /></a><br />
   <sub><i>Latest Release</i></sub><br /><br />
-  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/v6/downloads.svg" alt="Total Downloads" /></a><br />
+  <a href="https://github.com/qendral/voltget-releases/releases"><img src="screenshots/badges/v7/downloads.svg" alt="Total Downloads" /></a><br />
   <sub><i>Total Downloads</i></sub><br /><br />
   <img src="screenshots/badges/v2/platform.svg" alt="Windows 10/11 (x64)" /><br />
   <sub><i>Windows 10/11 x64</i></sub><br /><br />
@@ -49,7 +49,7 @@
   <img src="screenshots/voltget-home.png" alt="VoltGet Main Interface" width="900" />
 </p>
 
-> New in [v1.0.6](https://github.com/qendral/voltget-releases/releases/tag/v1.0.6): Settings now includes an optional native Win32 progress popup (off by default). Enable it to track downloads, Arabic titles, and live segments without WebView2 overhead.
+> New in [v1.0.7](https://github.com/qendral/voltget-releases/releases/tag/v1.0.7): Removed dialog blur and restored GPU rendering in WebView2 for responsive Settings navigation. Enable the optional Win32 progress popup in Settings when you want minimal background RAM.
 
 ---
 

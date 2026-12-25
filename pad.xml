@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<XML_DIZ_INFO>
+  <MASTER_PAD_VERSION_INFO>
+    <MASTER_PAD_VERSION>3.11</MASTER_PAD_VERSION>
+    <MASTER_PAD_EDITOR>BarqBeam Release Pipeline</MASTER_PAD_EDITOR>
+    <MASTER_PAD_INFO>Portable Application Description (PAD) file for BarqBeam.</MASTER_PAD_INFO>
+  </MASTER_PAD_VERSION_INFO>
+  <Company_Info>
+    <Company_Name>qendral</Company_Name>
+    <Address_1></Address_1>
+    <Address_2></Address_2>
+    <City_Town></City_Town>
+    <State_Province></State_Province>
+    <Zip_Postal_Code></Zip_Postal_Code>
+    <Country>Egypt</Country>
+    <Company_WebSite_URL>https://github.com/qendral/barqbeam-releases</Company_WebSite_URL>
+    <Contact_Info>
+      <Author_First_Name>qendral</Author_First_Name>
+      <Author_Last_Name></Author_Last_Name>
+      <Author_Email>qendral@users.noreply.github.com</Author_Email>
+      <Contact_First_Name>qendral</Contact_First_Name>
+      <Contact_Last_Name></Contact_Last_Name>
+      <Contact_Email>qendral@users.noreply.github.com</Contact_Email>
+    </Contact_Info>
+    <Support_Info>
+      <Sales_Email>qendral@users.noreply.github.com</Sales_Email>
+      <Support_Email>qendral@users.noreply.github.com</Support_Email>
+      <General_Email>qendral@users.noreply.github.com</General_Email>
+      <Sales_Phone></Sales_Phone>
+      <Support_Phone></Support_Phone>
+      <General_Phone></General_Phone>
+      <Fax_Phone></Fax_Phone>
+    </Support_Info>
+  </Company_Info>
+  <Program_Info>
+    <Program_Name>BarqBeam</Program_Name>
+    <Program_Version>1.2.0</Program_Version>
+    <Program_Release_Month>12</Program_Release_Month>
+    <Program_Release_Day>25</Program_Release_Day>
+    <Program_Release_Year>2026</Program_Release_Year>
+    <Program_Cost_Dollars>0</Program_Cost_Dollars>
+    <Program_Cost_Other_Code></Program_Cost_Other_Code>
+    <Program_Cost_Other></Program_Cost_Other>
+    <Program_Type>Freeware</Program_Type>
+    <Program_Release_Status>Major Update</Program_Release_Status>
+    <Program_Install_Support>Install and Uninstall</Program_Install_Support>
+    <Program_OS_Support>Win10 x64,Win11 x64</Program_OS_Support>
+    <Program_Language>English,Arabic,Persian,ChineseSimplified</Program_Language>
+    <Program_Change_Info>Complete visual refresh with Solar Icons, 2-column New Download composer, Bento Settings cards, 10 new features (SHA-256/MD5 verifier, Keep PC Awake, disk space indicator, MediaFire/Pixeldrain/GoFile resolvers, SoundCloud, Vimeo, YouTube SRT/VTT subtitles, optional clipboard monitor, retry failed &amp; export URL list, auto-subfolder by domain), native Win32 progress popup default (~7 MB active download RAM), WebView2 suspension on minimize, and YouTube Shorts SABR fix.</Program_Change_Info>
+    <Program_Specific_Category>Internet</Program_Specific_Category>
+    <Program_Category_Class>Network &amp; Internet::Download Managers</Program_Category_Class>
+    <Program_System_Requirements>Windows 10 or Windows 11 (64-bit). WebView2 installs automatically if missing.</Program_System_Requirements>
+    <File_Info>
+      <File_Size_Bytes>5788523</File_Size_Bytes>
+      <File_Size_K>5653</File_Size_K>
+      <File_Size_MB>5.52</File_Size_MB>
+    </File_Info>
+    <Expire_Info>
+      <Has_Expire_Info>N</Has_Expire_Info>
+      <Expire_Count></Expire_Count>
+      <Expire_Based_On></Expire_Based_On>
+      <Expire_Other_Info></Expire_Other_Info>
+      <Expire_Month></Expire_Month>
+      <Expire_Day></Expire_Day>
+      <Expire_Year></Expire_Year>
+    </Expire_Info>
+  </Program_Info>
+  <Program_Descriptions>
+    <English>
+      <Keywords>download manager,windows,rust,tauri,multi-segment,youtube downloader,hls,dash,browser extension,open source,mit</Keywords>
+      <Char_Desc_45>Open-source Rust download manager for Windows</Char_Desc_45>
+      <Char_Desc_80>Free open-source Windows download manager in Rust with built-in media muxing.</Char_Desc_80>
+      <Char_Desc_250>BarqBeam is a free, MIT open-source Windows download manager in Rust and Tauri v2 with 1-32 HTTP Range segments, native YouTube/HLS/DASH muxing (no FFmpeg/yt-dlp), a browser extension, and ~7 MB active download RAM.</Char_Desc_250>
+      <Char_Desc_450>BarqBeam is a free, open-source (MIT) Windows 10/11 (x64) download manager in Rust and Tauri v2 with zero ads or telemetry. Features 1-32 adaptive HTTP Range segments, pure-Rust MP4/WebM/TS muxing for YouTube (SRT/VTT subtitles), HLS (AES-128), DASH, Vimeo, SoundCloud, MediaFire, Pixeldrain, and GoFile without FFmpeg or yt-dlp, a Chrome/Edge/Brave/Firefox extension, and ~7 MB active download RAM.</Char_Desc_450>
+      <Char_Desc_2000>BarqBeam is a free, open-source (MIT) download manager for Windows 10/11 (x64), built with Rust and Tauri v2. It has no ads, no trial period, no sign-up, and no telemetry, and installs per-user in a ~5.5 MB package without requiring administrator rights.
+
+Key Features:
+- Multi-Segment Acceleration: 1 to 32 adaptive HTTP Range segments with work-stealing, automatic stall recovery, and direct-to-disk writes (no merge pause at the end).
+- Pure-Rust Media &amp; Muxing Engine: Built-in MP4, WebM/EBML, and TS-to-MP4 muxers with zero FFmpeg, Python, or yt-dlp dependencies. Supports YouTube (up to 4K/8K, SABR, and .SRT/.VTT subtitles), HLS with AES-128 decryption, DASH, MEGA, Vimeo, SoundCloud, and playlists.
+- Direct File-Host Resolvers: Built-in support for MediaFire, Pixeldrain, and GoFile.
+- Bundled Browser Extension (MV3): Captures adaptive video/audio streams, Shorts, playlists, and highlighted page links across Chrome, Edge, Brave, and Firefox.
+- Lightweight Footprint: Closes WebView2 completely when sent to tray and hands active downloads off to a native Win32 GDI progress window (~7 MB total RAM in Task Manager during active downloads). Minimizing suspends WebView2 via TrySuspend().
+- Integrity &amp; Utilities: Streaming SHA-256/MD5 checksum verification, live free disk space indicator, keep PC awake while downloading, optional smart clipboard monitor, optional domain subfolders, queue scheduling with post-completion actions, expired-link refresh on resume, and minisign-verified 8-connection in-app updates.</Char_Desc_2000>
+    </English>
+  </Program_Descriptions>
+  <Web_Info>
+    <Application_URLs>
+      <Application_Info_URL>https://github.com/qendral/barqbeam-releases</Application_Info_URL>
+      <Application_Order_URL>https://github.com/qendral/barqbeam-releases/releases/latest</Application_Order_URL>
+      <Application_Screenshot_URL>https://raw.githubusercontent.com/qendral/barqbeam-releases/main/screenshots/barqbeam-home.png</Application_Screenshot_URL>
+      <Application_Icon_URL>https://raw.githubusercontent.com/qendral/barqbeam-releases/main/screenshots/barqbeam-logo.png</Application_Icon_URL>
+      <Application_XML_File_URL>https://raw.githubusercontent.com/qendral/barqbeam-releases/main/pad.xml</Application_XML_File_URL>
+    </Application_URLs>
+    <Download_URLs>
+      <Primary_Download_URL>https://github.com/qendral/barqbeam-releases/releases/download/v1.2.0/BarqBeam_1.2.0_x64-setup.exe</Primary_Download_URL>
+      <Secondary_Download_URL>https://github.com/qendral/barqbeam-releases/releases/latest</Secondary_Download_URL>
+      <Additional_Download_URL_1></Additional_Download_URL_1>
+      <Additional_Download_URL_2></Additional_Download_URL_2>
+    </Download_URLs>
+  </Web_Info>
+  <Permissions>
+    <Distribution_Permissions>Open source under the MIT License (https://github.com/qendral/barqbeam-releases/blob/main/LICENSE). Free to redistribute unmodified installers.</Distribution_Permissions>
+    <EULA>https://github.com/qendral/barqbeam-releases/blob/main/LICENSE</EULA>
+  </Permissions>
+</XML_DIZ_INFO>

@@ -3,26 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BarqBeam — Free Open-Source Windows Download Manager in Rust</title>
-  <meta name="description" content="BarqBeam is a free, MIT open-source Windows 10/11 (x64) download manager written in Rust and Tauri v2. 5.5 MB installer, 1–32 adaptive segments, pure-Rust YouTube/HLS/DASH muxing without FFmpeg or yt-dlp, a bundled browser extension, and ~7 MB active download RAM." />
+  <title>BarqBeam: Free Open-Source Windows Download Manager in Rust</title>
+  <meta name="description" content="BarqBeam is a free, MIT open-source Windows 10/11 (x64) download manager written in Rust and Tauri v2. 5.5 MB installer, 1 to 32 adaptive segments, pure-Rust YouTube/HLS/DASH muxing without FFmpeg or yt-dlp, a bundled browser extension, and ~7.0 MB active download RAM." />
   <meta name="keywords" content="BarqBeam, download manager, Windows, Rust, Tauri, IDM alternative, open source, YouTube downloader, HLS, DASH, browser extension, freeware" />
-  <meta name="theme-color" content="#070a12" />
+  <meta name="theme-color" content="#0e0f11" />
   <link rel="canonical" href="https://qendral.github.io/barqbeam-releases/" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
 
   <!-- Open Graph / Social -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="BarqBeam" />
-  <meta property="og:title" content="BarqBeam — Free Open-Source Windows Download Manager in Rust" />
-  <meta property="og:description" content="5.5 MB installer, no FFmpeg or yt-dlp, 1–32 adaptive segments, bundled browser extension, and ~7 MB active download RAM in Task Manager." />
+  <meta property="og:title" content="BarqBeam: Free Open-Source Windows Download Manager in Rust" />
+  <meta property="og:description" content="5.5 MB installer, zero FFmpeg or yt-dlp, 1 to 32 adaptive segments, bundled browser extension, and ~7.0 MB active download RAM in Task Manager." />
   <meta property="og:url" content="https://qendral.github.io/barqbeam-releases/" />
   <meta property="og:image" content="https://qendral.github.io/barqbeam-releases/assets/hero.jpg" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="BarqBeam — Free Open-Source Windows Download Manager in Rust" />
-  <meta name="twitter:description" content="5.5 MB installer · Pure-Rust media muxing (no FFmpeg/yt-dlp) · ~7 MB active RAM · Bundled Chrome/Edge/Brave/Firefox extension." />
+  <meta name="twitter:title" content="BarqBeam: Free Open-Source Windows Download Manager in Rust" />
+  <meta name="twitter:description" content="5.5 MB installer · Pure-Rust media muxing (no FFmpeg/yt-dlp) · ~7.0 MB active RAM · Bundled Chrome, Edge, Brave, and Firefox extension." />
   <meta name="twitter:image" content="https://qendral.github.io/barqbeam-releases/assets/hero.jpg" />
+
+  <!-- Fonts: Schibsted Grotesk (Latin), Readex Pro (Arabic), JetBrains Mono (CLI/checksums/figures) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Readex+Pro:wght@400;500;600&family=Schibsted+Grotesk:wght@400;500;600&display=swap" />
 
   <!-- Structured Data (SEO) -->
   <script type="application/ld+json">
@@ -39,7 +44,7 @@
     "downloadUrl": "https://github.com/qendral/barqbeam-releases/releases/download/v1.2.0/BarqBeam_1.2.0_x64-setup.exe",
     "url": "https://qendral.github.io/barqbeam-releases/",
     "image": "https://qendral.github.io/barqbeam-releases/assets/hero.jpg",
-    "description": "Free, MIT open-source Windows download manager written in Rust and Tauri v2 with built-in MP4/WebM/TS muxing, no FFmpeg or yt-dlp dependencies, a bundled MV3 browser extension, and ~7 MB active download RAM.",
+    "description": "Free, MIT open-source Windows download manager written in Rust and Tauri v2 with built-in MP4/WebM/TS muxing, no FFmpeg or yt-dlp dependencies, a bundled MV3 browser extension, and ~7.0 MB active download RAM.",
     "author": {
       "@type": "Organization",
       "name": "qendral",
@@ -55,494 +60,2128 @@
 
   <style>
     :root {
-      --bg: #070a12;
-      --surface: #0f1420;
-      --surface-2: #151b2b;
-      --border: rgba(148, 163, 184, 0.14);
-      --border-bright: rgba(59, 130, 246, 0.35);
-      --text: #f8fafc;
-      --sub: #cbd5e1;
-      --muted: #94a3b8;
-      --blue: #3b82f6;
-      --blue-soft: rgba(59, 130, 246, 0.14);
-      --emerald: #10b981;
-      --emerald-soft: rgba(16, 185, 129, 0.14);
-      --radius: 18px;
-      --max: 1120px;
+      /* Steel-tinted graphite ramp (OKLCH hue ~250, very low chroma) */
+      --bg: #0e0f11;
+      --bg-deep: #0b0c0e;
+      --surface: #141619;
+      --raised: #1b1e23;
+      --raised-hover: #21252b;
+
+      --line: rgba(234, 236, 239, 0.08);
+      --line-strong: rgba(234, 236, 239, 0.14);
+
+      --ink: #eaecef;
+      --ink-2: #a5acb7;
+      --ink-3: #838b96;
+
+      --accent: #4d8ef7;
+      --accent-soft: rgba(77, 142, 247, 0.12);
+      --sage: #52b788;
+      --sage-soft: rgba(82, 183, 136, 0.12);
+
+      --font-sans: "Schibsted Grotesk", "Segoe UI", system-ui, sans-serif;
+      --font-ar: "Readex Pro", "Segoe UI", "Tahoma", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --max: 1200px;
+      --header-h: 64px;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color-scheme: dark;
+    }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", system-ui, sans-serif;
-      background:
-        radial-gradient(900px 480px at 15% -5%, rgba(37, 99, 235, 0.18), transparent 60%),
-        radial-gradient(760px 420px at 90% 5%, rgba(16, 185, 129, 0.10), transparent 60%),
-        var(--bg);
-      color: var(--text);
-      line-height: 1.65;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.6;
+      background: var(--bg);
+      color: var(--ink);
       -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      overflow-x: hidden;
     }
     html[dir="rtl"] body {
-      font-family: "Segoe UI", "Tahoma", "Noto Sans Arabic", system-ui, sans-serif;
+      font-family: var(--font-ar);
+      line-height: 1.7;
     }
-    a { color: #93c5fd; text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+    img { display: block; max-width: 100%; height: auto; }
+    code, pre, .mono { font-family: var(--font-mono); }
+    .tabular { font-variant-numeric: tabular-nums; }
 
-    .container { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
 
-    /* Nav */
-    header {
-      position: sticky; top: 0; z-index: 50;
-      backdrop-filter: blur(14px);
-      background: rgba(7, 10, 18, 0.78);
-      border-bottom: 1px solid var(--border);
+    .container {
+      width: 100%;
+      max-width: var(--max);
+      margin: 0 auto;
+      padding: 0 32px;
     }
-    nav {
-      display: flex; align-items: center; justify-content: space-between;
-      height: 68px; gap: 16px;
+
+    /* Subtle entrance */
+    .reveal {
+      opacity: 0;
+      transform: translateY(10px);
+      animation: enter 420ms var(--ease) forwards;
     }
-    .brand { display: flex; align-items: center; gap: 12px; color: var(--text); font-weight: 700; font-size: 1.08rem; }
-    .brand:hover { text-decoration: none; }
-    .brand img { width: 34px; height: 34px; border-radius: 10px; }
-    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 0.94rem; }
-    .nav-links a { color: var(--sub); }
-    .nav-links a:hover { color: #fff; text-decoration: none; }
+    .reveal.d1 { animation-delay: 50ms; }
+    .reveal.d2 { animation-delay: 100ms; }
+    .reveal.d3 { animation-delay: 150ms; }
+    @keyframes enter {
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .reveal { opacity: 1; transform: none; animation: none; }
+    }
+
+    /* Header: quiet, solid, hairline */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: var(--header-h);
+      background: var(--bg);
+      border-bottom: 1px solid var(--line);
+    }
+    .nav {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .brand img {
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
+    }
+    .nav-center {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+    .nav-center a {
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--ink-2);
+      transition: color 140ms var(--ease);
+      white-space: nowrap;
+    }
+    .nav-center a:hover { color: var(--ink); }
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
     .lang-btn {
-      background: var(--surface-2); color: var(--text);
-      border: 1px solid var(--border); border-radius: 999px;
-      padding: 6px 14px; font-size: 0.85rem; cursor: pointer;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      font-size: 13px;
+      color: var(--ink-2);
+      transition: color 140ms var(--ease), border-color 140ms var(--ease), background-color 140ms var(--ease);
+      white-space: nowrap;
     }
-    .lang-btn:hover { border-color: var(--border-bright); }
+    .lang-btn:hover {
+      color: var(--ink);
+      border-color: var(--line-strong);
+      background: var(--surface);
+    }
+    .nav-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 12px;
+      border-radius: 6px;
+      background: var(--ink);
+      color: var(--bg);
+      font-size: 13px;
+      font-weight: 500;
+      transition: opacity 140ms var(--ease), transform 140ms var(--ease);
+      white-space: nowrap;
+    }
+    .nav-cta:hover { opacity: 0.9; }
+    .nav-cta:active { transform: scale(0.98); }
 
-    /* Hero */
-    .hero { padding: 58px 0 42px; text-align: center; }
-    .eyebrow {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 6px 14px; border-radius: 999px;
-      background: var(--blue-soft); border: 1px solid var(--border-bright);
-      color: #bfdbfe; font-size: 0.84rem; font-weight: 600;
+    .menu-btn {
+      display: none;
+      width: 32px;
+      height: 32px;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      color: var(--ink-2);
+    }
+    .mobile-drawer {
+      display: none;
+      background: var(--bg-deep);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 32px 16px;
+    }
+    .mobile-drawer.open { display: grid; gap: 4px; }
+    .mobile-drawer a {
+      padding: 8px 0;
+      font-size: 14px;
+      color: var(--ink-2);
+      border-bottom: 1px solid var(--line);
+    }
+    .mobile-drawer a:last-child { border-bottom: 0; }
+
+    /* Icon helper */
+    .ico {
+      width: 16px;
+      height: 16px;
+      flex: 0 0 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* Hero: Asymmetric split, instant product utility above the fold */
+    .hero {
+      padding: 64px 0 56px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: 48px;
+      align-items: center;
+    }
+    .hero-copy { max-width: 560px; min-width: 0; }
+    .release-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--ink-2);
       margin-bottom: 20px;
+      transition: color 140ms var(--ease);
     }
-    h1 {
-      font-size: clamp(2.1rem, 4.8vw, 3.6rem);
-      line-height: 1.12; letter-spacing: -0.025em;
-      max-width: 860px; margin: 0 auto 18px;
+    .release-link:hover { color: var(--ink); }
+    html[dir="rtl"] .release-link .ico { transform: scaleX(-1); }
+    html[dir="rtl"] .ins-status,
+    html[dir="rtl"] .lane-state,
+    html[dir="rtl"] .lane-more,
+    html[dir="rtl"] .spec-val-text { font-family: var(--font-ar); }
+    html[dir="rtl"] .ins-controls { direction: rtl; }
+    html[dir="rtl"] .lane-more { font-family: var(--font-ar); direction: rtl; text-align: start; }
+    .spec-val, .btn-meta, .proof-metrics {
+      unicode-bidi: isolate;
     }
-    .lead {
-      font-size: clamp(1.02rem, 1.8vw, 1.2rem);
-      color: var(--muted); max-width: 720px; margin: 0 auto 28px;
+    .release-link .ver {
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--raised);
+      border: 1px solid var(--line);
     }
-    .cta-row {
-      display: flex; flex-wrap: wrap; justify-content: center; gap: 12px;
+    .hero h1 {
+      font-size: clamp(2.25rem, 3.85vw, 3.45rem);
+      font-weight: 500;
+      line-height: 1.07;
+      letter-spacing: -0.035em;
+      color: var(--ink);
       margin-bottom: 20px;
+      text-wrap: balance;
+    }
+    html[dir="rtl"] .hero h1 {
+      letter-spacing: 0;
+      line-height: 1.2;
+      font-size: clamp(2rem, 3.4vw, 3rem);
+    }
+    .hero-lead {
+      font-size: 16px;
+      line-height: 1.62;
+      color: var(--ink-2);
+      max-width: 48ch;
+      margin-bottom: 28px;
+    }
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
     }
     .btn {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 13px 24px; border-radius: 14px;
-      font-weight: 600; font-size: 0.98rem;
-      transition: transform .15s ease, filter .15s ease, border-color .15s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 44px;
+      padding: 0 20px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background-color 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease), opacity 140ms var(--ease), transform 140ms var(--ease);
+      white-space: nowrap;
     }
-    .btn:hover { text-decoration: none; transform: translateY(-1px); }
+    .btn:active { transform: scale(0.98); }
     .btn-primary {
-      background: linear-gradient(135deg, #2563eb, #3b82f6);
-      color: #fff; box-shadow: 0 10px 30px rgba(37, 99, 235, 0.32);
+      background: var(--ink);
+      color: var(--bg);
+    }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary .btn-meta {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 400;
+      color: #424852;
+      font-variant-numeric: tabular-nums;
     }
     .btn-secondary {
-      background: var(--surface); color: var(--text);
-      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--line-strong);
     }
-    .btn-secondary:hover { border-color: var(--border-bright); }
-    .subnote { font-size: 0.86rem; color: var(--muted); margin-bottom: 28px; }
-
-    .scoop-box {
-      display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 12px; padding: 10px 14px; font-size: 0.86rem;
-      color: var(--sub); margin-bottom: 36px; max-width: 100%;
+    .btn-secondary:hover {
+      background: var(--raised);
+      border-color: rgba(234, 236, 239, 0.22);
     }
-    .scoop-box code { color: #93c5fd; word-break: break-all; }
-    .copy-btn {
-      background: var(--surface-2); color: var(--text);
-      border: 1px solid var(--border); border-radius: 8px;
-      padding: 5px 10px; font-size: 0.8rem; cursor: pointer;
-    }
-    .copy-btn:hover { border-color: var(--border-bright); }
-
-    .hero-img-wrap {
-      border-radius: 22px; overflow: hidden;
-      border: 1px solid var(--border-bright);
-      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
-      background: #060911;
-    }
-    .hero-img-wrap img { display: block; width: 100%; height: auto; }
-
-    /* Stats strip */
-    .stats {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
-      margin: 28px 0 12px;
-    }
-    .stat {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 16px; padding: 18px 16px; text-align: center;
-    }
-    .stat strong { display: block; font-size: 1.5rem; color: #fff; }
-    .stat.green strong { color: #6ee7b7; }
-    .stat span { color: var(--muted); font-size: 0.86rem; }
-
-    /* Sections */
-    section { padding: 62px 0; border-top: 1px solid var(--border); }
-    section h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); margin-bottom: 10px; letter-spacing: -0.02em; }
-    section .sec-sub { color: var(--muted); margin-bottom: 30px; max-width: 680px; }
-
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
-
-    .card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 24px;
-    }
-    .card h3 { font-size: 1.08rem; margin-bottom: 8px; color: #fff; }
-    .card p { font-size: 0.94rem; color: var(--muted); }
-    .pill {
-      display: inline-block; font-size: 0.76rem; font-weight: 600;
-      padding: 3px 10px; border-radius: 999px; margin-bottom: 12px;
-      background: var(--blue-soft); color: #93c5fd;
-    }
-    .pill.green { background: var(--emerald-soft); color: #6ee7b7; }
-
-    .shot {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); overflow: hidden;
-    }
-    .shot img { display: block; width: 100%; height: auto; }
-    .shot figcaption { padding: 14px 18px; font-size: 0.88rem; color: var(--muted); border-top: 1px solid var(--border); }
-
-    /* Table */
-    .table-wrap {
-      overflow-x: auto; border: 1px solid var(--border);
-      border-radius: var(--radius); background: var(--surface);
-    }
-    table { width: 100%; border-collapse: collapse; min-width: 560px; font-size: 0.93rem; }
-    th, td { padding: 14px 18px; border-bottom: 1px solid var(--border); text-align: start; }
-    th { background: var(--surface-2); color: #fff; font-weight: 600; }
-    tr:last-child td { border-bottom: none; }
-    td.hi { color: #6ee7b7; font-weight: 600; }
-
-    /* Video */
-    .video-wrap {
-      position: relative; width: 100%; padding-bottom: 56.25%;
-      border-radius: var(--radius); overflow: hidden;
-      border: 1px solid var(--border); background: #000;
-    }
-    .video-wrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-
-    /* FAQ */
-    details {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 14px; padding: 16px 20px; margin-bottom: 12px;
-    }
-    summary { cursor: pointer; font-weight: 600; color: #fff; }
-    details p { margin-top: 10px; color: var(--muted); font-size: 0.94rem; }
-    .hash {
-      display: block; margin-top: 8px; padding: 10px 12px;
-      background: var(--bg); border: 1px solid var(--border);
-      border-radius: 10px; font-size: 0.82rem; color: #93c5fd; word-break: break-all;
+    .hero-meta {
+      font-size: 13px;
+      color: var(--ink-3);
+      margin-bottom: 28px;
     }
 
+    /* Scoop command strip (fully legible, zero horizontal clip) */
+    .cli-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 10px 10px 14px;
+      background: var(--bg-deep);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      width: 100%;
+      min-width: 0;
+      overflow: hidden;
+    }
+    html[dir="rtl"] .cli-row { padding: 10px 14px 10px 10px; }
+    .cli-code {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--ink-2);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .cli-code::-webkit-scrollbar { display: none; }
+    .cli-code span { display: block; white-space: nowrap; }
+    .cli-prompt { color: var(--ink-3); user-select: none; margin-right: 6px; display: inline !important; }
+    .keycap-btn {
+      flex: 0 0 auto;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 4px;
+      background: var(--raised);
+      border: 1px solid var(--line-strong);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-2);
+      transition: color 140ms var(--ease), background-color 140ms var(--ease), border-color 140ms var(--ease);
+    }
+    .keycap-btn:hover { color: var(--ink); background: var(--raised-hover); }
+
+    /* Signature interactive moment: Native Win32 Transfer Inspector */
+    .inspector-wrap { width: 100%; min-width: 0; }
+    .inspector {
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: inset 0 1px 0 rgba(234, 236, 239, 0.06), 0 24px 64px rgba(0, 0, 0, 0.44);
+      min-width: 0;
+      overflow: hidden;
+    }
+    .ins-chrome {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 16px;
+    }
+    .ins-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+    .ins-title img { width: 16px; height: 16px; flex: 0 0 16px; }
+    .ins-title span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ins-status {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .ins-status.done { color: var(--sage); }
+    .ins-status.paused { color: var(--ink-3); }
+
+    .ins-file {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .ins-filename {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ins-speed {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Signature Byte-Range Segment Map */
+    .range-map {
+      display: grid;
+      gap: 2px;
+      height: 10px;
+      margin-bottom: 8px;
+    }
+    .range-cell {
+      position: relative;
+      height: 100%;
+      background: var(--raised);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .range-fill {
+      position: absolute;
+      inset: 0;
+      background: var(--accent);
+      transform-origin: left center;
+      transform: scaleX(0);
+      will-change: transform;
+      transition: background-color 200ms var(--ease);
+    }
+    .range-fill.done { background: var(--sage); }
+
+    .ins-stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 16px;
+    }
+    .ins-stats strong { font-weight: 500; color: var(--ink-2); }
+
+    .lane-list {
+      border-top: 1px solid var(--line);
+      padding-top: 12px;
+      margin-bottom: 16px;
+      display: grid;
+      gap: 8px;
+    }
+    .lane-row {
+      display: grid;
+      grid-template-columns: 32px minmax(0, 1fr) 92px 54px;
+      gap: 12px;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .lane-id { color: var(--ink-3); }
+    .lane-track {
+      position: relative;
+      height: 4px;
+      background: var(--raised);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .lane-fill {
+      position: absolute;
+      inset: 0;
+      background: var(--accent);
+      transform-origin: left center;
+      transform: scaleX(0);
+      will-change: transform;
+      transition: background-color 200ms var(--ease);
+    }
+    .lane-fill.done { background: var(--sage); }
+    .lane-bytes { color: var(--ink-2); text-align: end; }
+    .lane-state { color: var(--ink-3); text-align: end; }
+    .lane-state.active { color: var(--accent); }
+    .lane-state.done { color: var(--sage); }
+    .lane-more {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      padding-top: 4px;
+    }
+
+    .ins-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+    }
+    .seg-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .seg-label {
+      font-size: 12px;
+      color: var(--ink-3);
+      margin-inline-end: 6px;
+    }
+    .seg-btn {
+      height: 28px;
+      min-width: 34px;
+      padding: 0 8px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-2);
+      border: 1px solid transparent;
+      transition: color 140ms var(--ease), background-color 140ms var(--ease), border-color 140ms var(--ease);
+    }
+    .seg-btn:hover { color: var(--ink); background: var(--raised); }
+    .seg-btn[aria-pressed="true"] {
+      color: var(--ink);
+      background: var(--raised);
+      border-color: var(--line-strong);
+    }
+    .ctrl-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .ins-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--line-strong);
+      background: var(--raised);
+      font-size: 12px;
+      color: var(--ink);
+      transition: background-color 140ms var(--ease);
+    }
+    .ins-btn:hover { background: var(--raised-hover); }
+    .ins-caption {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+    .ins-caption a {
+      color: var(--ink-2);
+      border-bottom: 1px solid var(--line-strong);
+      transition: color 140ms var(--ease);
+    }
+    .ins-caption a:hover { color: var(--ink); }
+
+    /* Architectural Spec Rail (replaces 4-card hero-metric template) */
+    .spec-rail {
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .spec-item {
+      padding: 28px 24px;
+      border-inline-end: 1px solid var(--line);
+    }
+    .spec-item:first-child { padding-inline-start: 0; }
+    .spec-item:last-child { border-inline-end: 0; padding-inline-end: 0; }
+    .spec-val {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 6px;
+    }
+    .spec-val.sage { color: var(--sage); }
+    .spec-label {
+      font-size: 13px;
+      color: var(--ink-3);
+    }
+
+    /* Section rhythm */
+    .band {
+      padding: 96px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .band-head {
+      max-width: 640px;
+      margin-bottom: 48px;
+    }
+    .band-head h2 {
+      font-size: clamp(1.75rem, 3vw, 2.5rem);
+      font-weight: 500;
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      margin-bottom: 12px;
+    }
+    html[dir="rtl"] .band-head h2 {
+      letter-spacing: 0;
+      line-height: 1.24;
+    }
+    .band-head p {
+      font-size: 16px;
+      color: var(--ink-2);
+      max-width: 56ch;
+    }
+
+    /* Architecture Matrix (hairline grid, zero card wall) */
+    .arch-top {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+    }
+    .arch-cell {
+      padding: 32px;
+      border-inline-end: 1px solid var(--line);
+    }
+    .arch-cell:last-child { border-inline-end: 0; }
+    .arch-cell h3 {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 18px;
+      font-weight: 500;
+      color: var(--ink);
+      margin-bottom: 10px;
+    }
+    .arch-cell h3 .ico { color: var(--ink-3); }
+    .arch-cell p {
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--ink-2);
+      max-width: 52ch;
+    }
+
+    /* Inline mini mechanic diagram inside first arch cell */
+    .steal-diagram {
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+      display: grid;
+      gap: 10px;
+      max-width: 480px;
+    }
+    .steal-bar {
+      display: grid;
+      grid-template-columns: 56px 1fr;
+      gap: 12px;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      font-variant-numeric: tabular-nums;
+    }
+    .steal-segments {
+      display: grid;
+      grid-template-columns: 38fr 22fr 16fr 24fr;
+      gap: 2px;
+      height: 8px;
+    }
+    .steal-segments span {
+      display: block;
+      height: 100%;
+      border-radius: 2px;
+      background: var(--raised);
+    }
+    .steal-segments span.s-done { background: var(--sage); }
+    .steal-segments span.s-act { background: var(--accent); }
+    .steal-segments span.s-steal { background: rgba(77, 142, 247, 0.45); }
+    .steal-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+    .steal-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+    .swatch.sage { background: var(--sage); }
+    .swatch.soft { background: rgba(77, 142, 247, 0.45); }
+
+    .arch-bottom {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      border-bottom: 1px solid var(--line);
+    }
+    .arch-bottom .arch-cell { padding: 28px 32px; }
+    .arch-bottom .arch-cell:first-child { padding-inline-start: 0; }
+    .arch-bottom .arch-cell:last-child { padding-inline-end: 0; }
+    .arch-top .arch-cell:first-child { padding-inline-start: 0; }
+    .arch-top .arch-cell:last-child { padding-inline-end: 0; }
+
+    /* Media specs strip (replaces dense text dump) */
+    .protocol-row {
+      margin-top: 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 24px;
+      font-size: 13px;
+      color: var(--ink-3);
+    }
+    .protocol-row .mono { color: var(--ink-2); font-size: 12px; }
+
+    /* Proof & Captures switcher */
+    .proof-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 32px;
+    }
+    .proof-top .band-head { margin-bottom: 0; }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      border-bottom: 1px solid var(--line);
+    }
+    .tab-btn {
+      position: relative;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-3);
+      transition: color 140ms var(--ease);
+      white-space: nowrap;
+    }
+    .tab-btn:hover { color: var(--ink-2); }
+    .tab-btn[aria-selected="true"] { color: var(--ink); }
+    .tab-btn[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      bottom: -1px;
+      height: 1px;
+      background: var(--accent);
+    }
+
+    .proof-stage {
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 16px;
+      padding: 12px;
+      box-shadow: inset 0 1px 0 rgba(234, 236, 239, 0.06);
+    }
+    .proof-frame {
+      background: var(--bg-deep);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+    }
+    .proof-frame img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .proof-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 4px 4px;
+    }
+    .proof-bar p {
+      font-size: 13px;
+      color: var(--ink-2);
+      max-width: 72ch;
+    }
+    .proof-metrics {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--sage);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Setup Video split (zero watermark, zero Error 153) */
+    .setup-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+      gap: 56px;
+      align-items: center;
+    }
+    .setup-steps {
+      list-style: none;
+      margin-top: 28px;
+      border-top: 1px solid var(--line);
+    }
+    .setup-steps li {
+      display: grid;
+      grid-template-columns: 32px 1fr;
+      gap: 12px;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 14px;
+      color: var(--ink-2);
+    }
+    .setup-steps .num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      font-variant-numeric: tabular-nums;
+      padding-top: 2px;
+    }
+    .setup-steps strong {
+      display: block;
+      font-weight: 500;
+      color: var(--ink);
+      margin-bottom: 2px;
+    }
+    .setup-ext-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 20px;
+      font-size: 13px;
+      color: var(--ink-2);
+      border-bottom: 1px solid var(--line-strong);
+      padding-bottom: 2px;
+      transition: color 140ms var(--ease);
+    }
+    .setup-ext-link:hover { color: var(--ink); }
+
+    .video-shell {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 16px;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+    }
+    .video-facade {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 28px;
+      text-align: start;
+      background: var(--surface);
+      transition: background-color 160ms var(--ease);
+    }
+    .video-facade:hover { background: var(--raised); }
+    .vf-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      font-variant-numeric: tabular-nums;
+    }
+    .vf-center {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 16px;
+    }
+    .play-disc {
+      width: 52px;
+      height: 52px;
+      border-radius: 10px;
+      background: var(--ink);
+      color: var(--bg);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 160ms var(--ease), opacity 160ms var(--ease);
+    }
+    .video-facade:hover .play-disc { transform: scale(1.04); }
+    .vf-title {
+      font-size: 20px;
+      font-weight: 500;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+    }
+    .vf-sub {
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+    .vf-browsers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 12px;
+      color: var(--ink-3);
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+      width: 100%;
+    }
+    .video-shell iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    /* Comparison table: hairline editorial sheet */
+    .table-scroll {
+      overflow-x: auto;
+      border-top: 1px solid var(--line-strong);
+      border-bottom: 1px solid var(--line);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 620px;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 16px 20px;
+      text-align: start;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th:first-child, td:first-child { padding-inline-start: 0; }
+    th:last-child, td:last-child { padding-inline-end: 0; }
+    tr:last-child td { border-bottom: 0; }
+    th {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-3);
+      padding-top: 14px;
+      padding-bottom: 14px;
+    }
+    th.col-bb, td.col-bb {
+      background: var(--surface);
+      padding-inline: 20px;
+    }
+    th.col-bb { color: var(--ink); }
+    td.col-label { color: var(--ink); font-weight: 500; width: 26%; }
+    td.col-bb { color: var(--ink); font-variant-numeric: tabular-nums; width: 28%; }
+    td.col-other { color: var(--ink-2); font-variant-numeric: tabular-nums; width: 23%; }
+    .dot-ok {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--sage);
+      margin-inline-end: 8px;
+      vertical-align: middle;
+    }
+
+    /* Verification + FAQ split */
+    .faq-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+      gap: 64px;
+      align-items: start;
+    }
+    .verify-box {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 20px;
+      margin-top: 24px;
+    }
+    .verify-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+    .verify-hash {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--ink-2);
+      background: var(--bg-deep);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 12px;
+      word-break: break-all;
+      margin-bottom: 12px;
+    }
+    .verify-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+    .verify-links a {
+      border-bottom: 1px solid var(--line-strong);
+      transition: color 140ms var(--ease);
+    }
+    .verify-links a:hover { color: var(--ink); }
+
+    .faq-list { border-top: 1px solid var(--line); }
+    .faq-item { border-bottom: 1px solid var(--line); }
+    .faq-item summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 0;
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .faq-item summary::-webkit-details-marker { display: none; }
+    .faq-item summary .ico {
+      color: var(--ink-3);
+      transition: transform 200ms var(--ease);
+    }
+    .faq-item[open] summary .ico { transform: rotate(45deg); }
+    .faq-item p {
+      padding: 0 0 20px;
+      font-size: 14px;
+      color: var(--ink-2);
+      max-width: 60ch;
+    }
+
+    /* Closing CTA */
+    .closing {
+      padding: 80px 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 32px;
+    }
+    .closing h2 {
+      font-size: clamp(1.6rem, 2.8vw, 2.2rem);
+      font-weight: 500;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      margin-bottom: 6px;
+    }
+    html[dir="rtl"] .closing h2 { letter-spacing: 0; }
+    .closing p {
+      font-size: 14px;
+      color: var(--ink-3);
+    }
+    .closing-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    /* Signature static segment divider rail above footer */
+    .segment-divider {
+      display: grid;
+      grid-template-columns: 22fr 8fr 30fr 14fr 26fr;
+      gap: 3px;
+      height: 2px;
+      opacity: 0.7;
+    }
+    .segment-divider span { background: var(--line-strong); border-radius: 1px; }
+    .segment-divider span.accent { background: var(--accent); }
+    .segment-divider span.sage { background: var(--sage); }
+
+    /* Footer */
     footer {
-      border-top: 1px solid var(--border);
-      padding: 36px 0 54px; text-align: center;
-      color: var(--muted); font-size: 0.88rem;
+      padding: 48px 0 56px;
+      font-size: 13px;
+      color: var(--ink-3);
     }
-    footer .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; margin-bottom: 12px; }
+    .footer-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+      gap: 40px;
+      margin-bottom: 40px;
+    }
+    .footer-brand p {
+      margin-top: 12px;
+      max-width: 34ch;
+      color: var(--ink-3);
+      font-size: 13px;
+    }
+    .footer-col h4 {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink);
+      margin-bottom: 12px;
+    }
+    .footer-col ul { list-style: none; display: grid; gap: 8px; }
+    .footer-col a {
+      color: var(--ink-3);
+      transition: color 140ms var(--ease);
+    }
+    .footer-col a:hover { color: var(--ink); }
+    .footer-bottom {
+      padding-top: 24px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--ink-3);
+    }
 
-    @media (max-width: 860px) {
-      .grid-3 { grid-template-columns: 1fr 1fr; }
-      .grid-2 { grid-template-columns: 1fr; }
-      .stats { grid-template-columns: 1fr 1fr; }
-      .nav-links a.hide-sm { display: none; }
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .hero {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 36px;
+        padding: 40px 0 48px;
+      }
+      .hero-copy { max-width: 100%; }
+      .arch-top { grid-template-columns: minmax(0, 1fr); }
+      .arch-top .arch-cell {
+        border-inline-end: 0;
+        padding-inline: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .arch-top .arch-cell:last-child { border-bottom: 0; }
+      .arch-bottom { grid-template-columns: minmax(0, 1fr); }
+      .arch-bottom .arch-cell {
+        border-inline-end: 0;
+        padding-inline: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .arch-bottom .arch-cell:last-child { border-bottom: 0; }
+      .setup-grid, .faq-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; }
     }
-    @media (max-width: 540px) {
-      .grid-3 { grid-template-columns: 1fr; }
-      .nav-links { gap: 12px; }
+    @media (max-width: 820px) {
+      .nav-center { display: none; }
+      .menu-btn { display: inline-flex; }
+      .spec-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .spec-item {
+        padding: 20px 16px;
+        border-inline-end: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .spec-item:nth-child(odd) { padding-inline-start: 0; border-inline-end: 1px solid var(--line); }
+      .spec-item:nth-child(even) { padding-inline-end: 0; }
+      .spec-item:nth-last-child(-n+2) { border-bottom: 0; }
+      .footer-grid { grid-template-columns: 1fr 1fr; }
+      .footer-brand { grid-column: 1 / -1; }
+    }
+    @media (max-width: 560px) {
+      .container { padding: 0 20px; }
+      .mobile-drawer { padding: 12px 20px 16px; }
+      .nav-cta { display: none; }
+      .hero-actions { flex-direction: column; align-items: stretch; }
+      .btn { width: 100%; }
+      .band { padding: 64px 0; }
+      .lane-row { grid-template-columns: 26px minmax(0, 1fr) 74px 44px; gap: 8px; font-size: 11px; }
+      .ins-file { flex-direction: column; gap: 4px; }
+      .ins-caption { flex-direction: column; align-items: flex-start; gap: 4px; }
+      .proof-stage { padding: 8px; border-radius: 12px; }
+      .footer-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+      .closing-actions { width: 100%; flex-direction: column; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="container">
-      <nav>
-        <a class="brand" href="#top">
-          <img src="assets/logo.png" alt="BarqBeam logo" />
-          <span>BarqBeam</span>
-        </a>
-        <div class="nav-links">
-          <a class="hide-sm" href="#features" data-i18n="nav_features">Features</a>
-          <a class="hide-sm" href="#screenshots" data-i18n="nav_shots">Screenshots</a>
-          <a class="hide-sm" href="#compare" data-i18n="nav_compare">Compare</a>
-          <a class="hide-sm" href="#faq" data-i18n="nav_faq">FAQ</a>
-          <a href="https://github.com/qendral/barqbeam-releases">GitHub</a>
-          <button class="lang-btn" id="langToggle" type="button">العربية</button>
-        </div>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="#top">
+        <img src="assets/logo.png" alt="BarqBeam" width="24" height="24" />
+        <span>BarqBeam</span>
+      </a>
+
+      <nav class="nav-center" aria-label="Primary">
+        <a href="#architecture" data-i18n="nav_arch">Architecture</a>
+        <a href="#proof" data-i18n="nav_proof">Proof</a>
+        <a href="#setup" data-i18n="nav_setup">Extension</a>
+        <a href="#compare" data-i18n="nav_compare">Compare</a>
+        <a href="#faq" data-i18n="nav_faq">Verification</a>
+        <a href="https://github.com/qendral/barqbeam-releases">GitHub</a>
       </nav>
+
+      <div class="nav-right">
+        <button class="lang-btn" id="langToggle" type="button">العربية</button>
+        <a class="nav-cta" href="https://github.com/qendral/barqbeam-releases/releases/download/v1.2.0/BarqBeam_1.2.0_x64-setup.exe" data-i18n="nav_dl">Download</a>
+        <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobileDrawer">
+          <svg class="ico" viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="mobile-drawer" id="mobileDrawer">
+      <a href="#architecture" data-i18n="nav_arch">Architecture</a>
+      <a href="#proof" data-i18n="nav_proof">Proof</a>
+      <a href="#setup" data-i18n="nav_setup">Extension</a>
+      <a href="#compare" data-i18n="nav_compare">Compare</a>
+      <a href="#faq" data-i18n="nav_faq">Verification</a>
+      <a href="https://github.com/qendral/barqbeam-releases">GitHub</a>
     </div>
   </header>
 
-  <main id="top" class="container">
-    <div class="hero">
-      <div class="eyebrow" data-i18n="eyebrow">v1.2.0 · Free &amp; Open Source (MIT) · Windows 10/11 x64</div>
-      <h1 data-i18n="hero_title">High-speed Windows download manager in pure Rust</h1>
-      <p class="lead" data-i18n="hero_lead">
-        1–32 adaptive segments, native YouTube/HLS/DASH muxing with zero FFmpeg or yt-dlp, a bundled Chrome/Edge/Brave/Firefox extension, and ~7 MB RAM while actively downloading.
-      </p>
-
-      <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/qendral/barqbeam-releases/releases/download/v1.2.0/BarqBeam_1.2.0_x64-setup.exe" data-i18n="cta_download">
-          Download v1.2.0 (.exe · 5.5 MB)
+  <main id="top">
+    <!-- Hero: Asymmetric split with interactive Byte-Range Engine preview -->
+    <section class="container hero">
+      <div class="hero-copy reveal">
+        <a class="release-link" href="https://github.com/qendral/barqbeam-releases/releases/tag/v1.2.0">
+          <span class="ver">v1.2.0</span>
+          <span data-i18n="hero_ver">MIT license · Windows 10/11 x64</span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>
         </a>
-        <a class="btn btn-secondary" href="https://github.com/qendral/barqbeam-releases" data-i18n="cta_github">
-          View Source on GitHub
-        </a>
+
+        <h1 data-i18n="hero_h1">A 5.5 MB Windows download manager in pure Rust</h1>
+
+        <p class="hero-lead" data-i18n="hero_lead">
+          1 to 32 adaptive HTTP Range segments, built-in YouTube, HLS, and DASH muxing with zero FFmpeg or yt-dlp, plus a bundled browser extension.
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/qendral/barqbeam-releases/releases/download/v1.2.0/BarqBeam_1.2.0_x64-setup.exe">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 20h16"/></svg>
+            <span data-i18n="cta_dl">Download for Windows</span>
+            <span class="btn-meta" dir="ltr">5.5 MB</span>
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/qendral/barqbeam-releases" data-i18n="cta_src">View source</a>
+        </div>
+
+        <p class="hero-meta" data-i18n="hero_meta">
+          No ads, no trial, no admin rights. Ships in English and Arabic.
+        </p>
+
+        <div class="cli-row" dir="ltr">
+          <code class="cli-code">
+            <span><span class="cli-prompt">$</span>scoop bucket add qendral https://github.com/qendral/scoop-bucket</span>
+            <span><span class="cli-prompt">$</span>scoop install barqbeam</span>
+          </code>
+          <button class="keycap-btn" id="copyScoop" type="button" data-i18n="copy">Copy</button>
+        </div>
       </div>
 
-      <p class="subnote" data-i18n="subnote">
-        No ads · No trial · No sign-up · No admin rights required · English &amp; Arabic installer
-      </p>
+      <!-- Signature Moment: Live interactive simulation of the Win32 Byte-Range engine -->
+      <div class="inspector-wrap reveal d1">
+        <div class="inspector" dir="ltr" aria-label="Interactive BarqBeam transfer engine preview">
+          <div class="ins-chrome">
+            <div class="ins-title">
+              <img src="assets/logo.png" alt="" width="16" height="16" aria-hidden="true" />
+              <span>Win32 progress popup</span>
+            </div>
+            <span class="ins-status" id="insStatus">Downloading</span>
+          </div>
 
-      <div class="scoop-box" dir="ltr">
-        <code id="scoopCmd">scoop bucket add qendral https://github.com/qendral/scoop-bucket &amp;&amp; scoop install barqbeam</code>
-        <button class="copy-btn" id="copyBtn" type="button" data-i18n="copy">Copy</button>
+          <div class="ins-file">
+            <div class="ins-filename">godot-4.4-stable-win64.zip</div>
+            <div class="ins-speed" id="insSpeed">4.82 MB/s</div>
+          </div>
+
+          <div class="range-map" id="rangeMap" aria-hidden="true"></div>
+
+          <div class="ins-stats">
+            <span id="insProgress">42.18 / 105.34 MB (40%)</span>
+            <span id="insRam">Win32 window · <strong>~7.0 MB RAM</strong></span>
+          </div>
+
+          <div class="lane-list" id="laneList"></div>
+
+          <div class="ins-controls">
+            <div class="seg-group" role="group" aria-label="Parallel segments">
+              <span class="seg-label" data-i18n="ins_lanes">Lanes</span>
+              <button class="seg-btn" type="button" data-seg="4" aria-pressed="false">4</button>
+              <button class="seg-btn" type="button" data-seg="8" aria-pressed="true">8</button>
+              <button class="seg-btn" type="button" data-seg="16" aria-pressed="false">16</button>
+              <button class="seg-btn" type="button" data-seg="32" aria-pressed="false">32</button>
+            </div>
+            <div class="ctrl-group">
+              <button class="ins-btn" id="insToggle" type="button" aria-label="Pause simulation">
+                <svg class="ico" id="insToggleIcon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3" height="14" rx="1"/><rect x="14" y="5" width="3" height="14" rx="1"/></svg>
+                <span id="insToggleText" data-i18n="ins_pause">Pause</span>
+              </button>
+              <button class="ins-btn" id="insReset" type="button" aria-label="Reset simulation">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.34-5.66L4 8.6"/><polyline points="4 4 4 8.6 8.6 8.6"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="ins-caption">
+          <span data-i18n="ins_note">Interactive byte-range simulation</span>
+          <a href="#proof" data-i18n="ins_jump">See real Task Manager capture</a>
+        </div>
       </div>
+    </section>
 
-      <div class="hero-img-wrap">
-        <img src="assets/hero.jpg" alt="BarqBeam Windows download manager built in Rust" />
-      </div>
-
-      <div class="stats">
-        <div class="stat"><strong>5.5 MB</strong><span data-i18n="st_size">Per-user installer</span></div>
-        <div class="stat green"><strong>~7.0 MB</strong><span data-i18n="st_ram">Active download RAM</span></div>
-        <div class="stat"><strong>1–32</strong><span data-i18n="st_seg">Adaptive segments</span></div>
-        <div class="stat"><strong>0</strong><span data-i18n="st_deps">External FFmpeg / yt-dlp</span></div>
+    <!-- Spec Rail (hairline ledger, zero boxed metric cards) -->
+    <div class="container">
+      <div class="spec-rail reveal d2">
+        <div class="spec-item">
+          <div class="spec-val" dir="ltr">5.5 MB</div>
+          <div class="spec-label" data-i18n="st_size">Per-user installer</div>
+        </div>
+        <div class="spec-item">
+          <div class="spec-val sage" dir="ltr">7.0 MB</div>
+          <div class="spec-label" data-i18n="st_ram">Measured active RAM</div>
+        </div>
+        <div class="spec-item">
+          <div class="spec-val spec-val-text" data-i18n="st_seg_val">1 to 32</div>
+          <div class="spec-label" data-i18n="st_seg">Adaptive Range lanes</div>
+        </div>
+        <div class="spec-item">
+          <div class="spec-val" dir="ltr">0</div>
+          <div class="spec-label" data-i18n="st_deps">External FFmpeg or yt-dlp</div>
+        </div>
       </div>
     </div>
 
-    <section id="features">
-      <h2 data-i18n="feat_h">Built without bloat</h2>
-      <p class="sec-sub" data-i18n="feat_sub">Every critical download and media pipeline runs natively in Rust with zero Python, FFmpeg, or yt-dlp bundles.</p>
-      <div class="grid-3">
-        <div class="card">
-          <span class="pill">CORE</span>
-          <h3 data-i18n="f1_t">Adaptive Multi-Segment Engine</h3>
-          <p data-i18n="f1_p">Splits downloads across 1 to 32 HTTP Range connections with work-stealing, stall recovery, and direct-to-disk writes (no merge pause at the end).</p>
+    <!-- Architecture: Hairline Swiss matrix -->
+    <section id="architecture" class="band">
+      <div class="container">
+        <div class="band-head">
+          <h2 data-i18n="arch_h">Engineered natively in Rust</h2>
+          <p data-i18n="arch_sub">No bundled Python runtime, no FFmpeg executable, and no Electron browser sitting in memory during downloads.</p>
         </div>
-        <div class="card">
-          <span class="pill">MEDIA</span>
-          <h3 data-i18n="f2_t">Pure-Rust Muxers</h3>
-          <p data-i18n="f2_p">Built-in MP4, WebM/EBML, and TS-to-MP4 muxing for YouTube (4K/8K, SABR, .SRT/.VTT subtitles), HLS (AES-128), DASH, Vimeo, and SoundCloud.</p>
+
+        <div class="arch-top">
+          <div class="arch-cell">
+            <h3>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="15" y2="12"/><line x1="4" y1="17" x2="18" y2="17"/></svg>
+              <span data-i18n="f1_t">Adaptive multi-segment engine</span>
+            </h3>
+            <p data-i18n="f1_p">Splits files across 1 to 32 HTTP Range connections. Finished lanes steal remaining byte ranges from slower connections and write straight to disk with no merge pause at the end.</p>
+
+            <div class="steal-diagram" dir="ltr" aria-hidden="true">
+              <div class="steal-bar">
+                <span data-i18n="diag_split">Split</span>
+                <div class="steal-segments">
+                  <span class="s-done"></span>
+                  <span class="s-act"></span>
+                  <span class="s-steal"></span>
+                  <span></span>
+                </div>
+              </div>
+              <div class="steal-legend">
+                <span><i class="swatch sage"></i><em style="font-style:normal" data-i18n="diag_done">Written to disk</em></span>
+                <span><i class="swatch"></i><em style="font-style:normal" data-i18n="diag_act">Active lane</em></span>
+                <span><i class="swatch soft"></i><em style="font-style:normal" data-i18n="diag_steal">Work-stolen tail</em></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="arch-cell">
+            <h3>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><line x1="10" y1="5" x2="10" y2="19"/></svg>
+              <span data-i18n="f3_t">Native Win32 handoff</span>
+            </h3>
+            <p data-i18n="f3_p">Closing the main window unloads WebView2 completely and moves active downloads into a native Win32 progress window (~7.0 MB total RAM). Minimizing suspends the renderer with TrySuspend().</p>
+          </div>
         </div>
-        <div class="card">
-          <span class="pill green">MEMORY</span>
-          <h3 data-i18n="f3_t">~7 MB Active Footprint</h3>
-          <p data-i18n="f3_p">Closing the main UI unloads WebView2 completely and hands active transfers to a native Win32 progress window. Minimizing suspends the renderer via TrySuspend().</p>
+
+        <div class="arch-bottom">
+          <div class="arch-cell">
+            <h3>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <span data-i18n="f2_t">Pure-Rust media muxers</span>
+            </h3>
+            <p data-i18n="f2_p">Built-in MP4, WebM/EBML, and TS-to-MP4 muxing for YouTube (4K/8K, SABR, .SRT/.VTT subtitles), HLS (AES-128), DASH, Vimeo, and SoundCloud.</p>
+          </div>
+
+          <div class="arch-cell">
+            <h3>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 4v5c0 5-3.5 8-7 9-3.5-1-7-4-7-9V7l7-4z"/></svg>
+              <span data-i18n="f4_t">Bundled MV3 extension</span>
+            </h3>
+            <p data-i18n="f4_p">Detects adaptive streams, Shorts, playlists, and highlighted links in Chrome, Edge, Brave, and Firefox with an on-player quality menu.</p>
+          </div>
+
+          <div class="arch-cell">
+            <h3>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 12 11 14 15 10"/><circle cx="12" cy="12" r="9"/></svg>
+              <span data-i18n="f6_t">Resolvers and verification</span>
+            </h3>
+            <p data-i18n="f6_p">Automatic MediaFire, Pixeldrain, and GoFile link resolution, expired-link refresh on resume, cookie forwarding, SHA-256/MD5 checks, disk-space guard, and minisign updates.</p>
+          </div>
         </div>
-        <div class="card">
-          <span class="pill">EXTENSION</span>
-          <h3 data-i18n="f4_t">Bundled MV3 Extension</h3>
-          <p data-i18n="f4_p">Captures adaptive video/audio streams, Shorts, playlists, and highlighted page links across Chrome, Edge, Brave, and Firefox with an on-player quality picker.</p>
-        </div>
-        <div class="card">
-          <span class="pill">HOSTERS</span>
-          <h3 data-i18n="f5_t">Direct Host Resolvers</h3>
-          <p data-i18n="f5_p">Resolves MediaFire, Pixeldrain, and GoFile automatically, plus expired-link refresh on resume, cookie forwarding, and Basic Auth support.</p>
-        </div>
-        <div class="card">
-          <span class="pill green">SAFETY</span>
-          <h3 data-i18n="f6_t">Verify &amp; Automate</h3>
-          <p data-i18n="f6_p">Streaming SHA-256/MD5 checksum verifier, live free disk space indicator, Keep PC Awake, optional clipboard monitor, domain subfolders, and minisign-verified updates.</p>
+
+        <div class="protocol-row" dir="ltr">
+          <span data-i18n="proto_lbl">Built-in formats</span>
+          <span class="mono">HTTP/HTTPS Range</span>
+          <span class="mono">MP4 · WebM/EBML · TS</span>
+          <span class="mono">YouTube SABR</span>
+          <span class="mono">HLS AES-128</span>
+          <span class="mono">DASH</span>
+          <span class="mono">SRT / VTT</span>
         </div>
       </div>
     </section>
 
-    <section id="screenshots">
-      <h2 data-i18n="shot_h">Real screenshots from Windows</h2>
-      <p class="sec-sub" data-i18n="shot_sub">Measured directly in Task Manager with the native Win32 progress popup running an active 5-part download.</p>
-      <div class="grid-2">
-        <figure class="shot">
-          <img src="assets/ram.png" alt="BarqBeam using 7.0 MB RAM in Task Manager during active 5-part download" loading="lazy" />
-          <figcaption data-i18n="cap_ram">7.0 MB total RAM in Task Manager while downloading a 5-part file at 3.58 MB/s with zero WebView2 processes.</figcaption>
-        </figure>
-        <figure class="shot">
-          <img src="assets/home.png" alt="BarqBeam main desktop interface" loading="lazy" />
-          <figcaption data-i18n="cap_home">Clean dark interface with Solar Icons, queues, categories, and full English / Arabic RTL layout.</figcaption>
-        </figure>
-        <figure class="shot">
-          <img src="assets/yt-watch.jpg" alt="BarqBeam YouTube watch quality selector" loading="lazy" />
-          <figcaption data-i18n="cap_ytw">On-player quality selector with MP4/WebM formats and estimated file sizes.</figcaption>
-        </figure>
-        <figure class="shot">
-          <img src="assets/yt-home.jpg" alt="BarqBeam YouTube home quality pill" loading="lazy" />
-          <figcaption data-i18n="cap_yth">Compact quality list directly on the YouTube home feed.</figcaption>
+    <!-- Proof & Real Screenshots Switcher -->
+    <section id="proof" class="band">
+      <div class="container">
+        <div class="proof-top">
+          <div class="band-head">
+            <h2 data-i18n="proof_h">Measured on Windows</h2>
+            <p data-i18n="proof_sub">Unedited captures taken directly from Windows Task Manager, YouTube, and the desktop shell.</p>
+          </div>
+
+          <div class="tabs" role="tablist" aria-label="Application screenshots">
+            <button class="tab-btn" type="button" role="tab" aria-selected="true" data-shot="ram" data-i18n="tab_ram">Task Manager</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-shot="ytw" data-i18n="tab_ytw">YouTube player</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-shot="yth" data-i18n="tab_yth">YouTube feed</button>
+            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-shot="home" data-i18n="tab_home">Desktop shell</button>
+          </div>
+        </div>
+
+        <figure class="proof-stage">
+          <div class="proof-frame">
+            <img id="proofImg" src="assets/ram-clean.webp" alt="Windows Task Manager showing BarqBeam using 7.0 MB RAM during an active 5-part download at 3.58 MB/s with zero WebView2 processes" width="1920" height="910" loading="lazy" />
+          </div>
+          <figcaption class="proof-bar">
+            <p id="proofCap" data-i18n="cap_ram">7.0 MB total RAM in Task Manager during an active 5-part download at 3.58 MB/s with zero WebView2 processes running.</p>
+            <span class="proof-metrics" id="proofMeta" dir="ltr">7.0 MB RAM · 1.4% CPU · 5 parts</span>
+          </figcaption>
         </figure>
       </div>
     </section>
 
-    <section id="setup">
-      <h2 data-i18n="vid_h">55-second extension setup guide</h2>
-      <p class="sec-sub" data-i18n="vid_sub">The browser extension ships right inside BarqBeam's install folder — follow this quick walkthrough to enable it in Chrome, Edge, Brave, or Firefox.</p>
-      <div class="video-wrap">
-        <iframe src="https://www.youtube.com/embed/6rKEOtQPAIc" title="How to Install BarqBeam Browser Extension" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+    <!-- 55-second extension walkthrough (clean click-to-play facade, zero Error 153) -->
+    <section id="setup" class="band">
+      <div class="container setup-grid">
+        <div>
+          <div class="band-head" style="margin-bottom:0">
+            <h2 data-i18n="vid_h">55-second extension setup</h2>
+            <p data-i18n="vid_sub">The browser extension ships inside BarqBeam's install folder. Follow three steps until Chrome Web Store publication is complete.</p>
+          </div>
+
+          <ol class="setup-steps">
+            <li>
+              <span class="num">01</span>
+              <div>
+                <strong data-i18n="s1_t">Open the bundled extension folder</strong>
+                <span data-i18n="s1_p">Included right next to the BarqBeam executable after install.</span>
+              </div>
+            </li>
+            <li>
+              <span class="num">02</span>
+              <div>
+                <strong data-i18n="s2_t">Load unpacked in your browser</strong>
+                <span data-i18n="s2_p">Enable Developer mode on your extensions page and select the folder.</span>
+              </div>
+            </li>
+            <li>
+              <span class="num">03</span>
+              <div>
+                <strong data-i18n="s3_t">Capture streams and links</strong>
+                <span data-i18n="s3_p">Pick video qualities directly on the player or send highlighted links silently.</span>
+              </div>
+            </li>
+          </ol>
+
+          <a class="setup-ext-link" href="https://www.youtube.com/watch?v=6rKEOtQPAIc" target="_blank" rel="noopener noreferrer">
+            <span data-i18n="vid_direct">Open video directly on YouTube</span>
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="8 7 17 7 17 16"/></svg>
+          </a>
+        </div>
+
+        <div class="video-shell" id="videoShell">
+          <button class="video-facade" id="playVideoBtn" type="button" aria-label="Play 55-second extension setup video">
+            <div class="vf-top" dir="ltr">
+              <span>YouTube · 6rKEOtQPAIc</span>
+              <span>0:55</span>
+            </div>
+            <div class="vf-center">
+              <span class="play-disc" aria-hidden="true">
+                <svg class="ico" viewBox="0 0 24 24" style="width:20px;height:20px;fill:currentColor;stroke:none"><polygon points="7 5 19 12 7 19 7 5"/></svg>
+              </span>
+              <div>
+                <div class="vf-title" data-i18n="vf_title">Install the unpacked MV3 extension</div>
+                <div class="vf-sub" data-i18n="vf_sub">Click to load the embedded player (privacy-enhanced mode)</div>
+              </div>
+            </div>
+            <div class="vf-browsers" dir="ltr">
+              <span>Chrome</span>
+              <span>Edge</span>
+              <span>Brave</span>
+              <span>Firefox</span>
+            </div>
+          </button>
+        </div>
       </div>
     </section>
 
-    <section id="compare">
-      <h2 data-i18n="cmp_h">BarqBeam vs. IDM vs. Electron Managers</h2>
-      <p class="sec-sub" data-i18n="cmp_sub">A quick side-by-side overview.</p>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th data-i18n="th_feat">Feature</th>
-              <th>BarqBeam</th>
-              <th>IDM</th>
-              <th data-i18n="th_elec">Typical Electron Managers</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td data-i18n="c1">License &amp; ads</td><td class="hi" data-i18n="c1_b">Free, MIT open-source, no ads</td><td data-i18n="c1_i">Paid after 30-day trial</td><td data-i18n="c1_e">Varies</td></tr>
-            <tr><td data-i18n="c2">Installer size</td><td class="hi">~5.5 MB</td><td>~12 MB</td><td>80–150 MB</td></tr>
-            <tr><td data-i18n="c3">Active background RAM</td><td class="hi">~7 MB (Win32 popup)</td><td>Low (native C++)</td><td>150–400 MB</td></tr>
-            <tr><td data-i18n="c4">YouTube / HLS / DASH muxing</td><td class="hi" data-i18n="c4_b">Built-in Rust (no FFmpeg)</td><td data-i18n="c4_i">Basic browser capture</td><td data-i18n="c4_e">Usually needs yt-dlp + FFmpeg</td></tr>
-            <tr><td data-i18n="c5">Parallel segments</td><td class="hi">1–32 (work-stealing)</td><td>Up to 32</td><td data-i18n="c5_e">Varies</td></tr>
-            <tr><td data-i18n="c6">Arabic RTL UI &amp; installer</td><td class="hi" data-i18n="c6_b">Full app + installer</td><td data-i18n="c6_i">Limited</td><td data-i18n="c6_e">Rarely complete</td></tr>
-            <tr><td data-i18n="c7">Admin rights required</td><td class="hi" data-i18n="c7_b">No (per-user)</td><td data-i18n="c7_i">Often yes</td><td data-i18n="c7_e">Varies</td></tr>
-          </tbody>
-        </table>
+    <!-- Comparison Matrix -->
+    <section id="compare" class="band">
+      <div class="container">
+        <div class="band-head">
+          <h2 data-i18n="cmp_h">How BarqBeam compares</h2>
+          <p data-i18n="cmp_sub">Direct comparison with IDM and common Electron-based download managers.</p>
+        </div>
+
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="th_crit">Criterion</th>
+                <th class="col-bb">BarqBeam</th>
+                <th>IDM</th>
+                <th data-i18n="th_elec">Typical Electron apps</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="col-label" data-i18n="c1">License and ads</td>
+                <td class="col-bb"><span class="dot-ok" aria-hidden="true"></span><span data-i18n="c1_b">MIT open source, no ads</span></td>
+                <td class="col-other" data-i18n="c1_i">Paid after 30-day trial</td>
+                <td class="col-other" data-i18n="c1_e">Varies</td>
+              </tr>
+              <tr>
+                <td class="col-label" data-i18n="c2">Installer size</td>
+                <td class="col-bb">5.5 MB</td>
+                <td class="col-other">~12 MB</td>
+                <td class="col-other">80 to 150 MB</td>
+              </tr>
+              <tr>
+                <td class="col-label" data-i18n="c3">Active background RAM</td>
+                <td class="col-bb">~7.0 MB (Win32 popup)</td>
+                <td class="col-other" data-i18n="c3_i">Low (native C++)</td>
+                <td class="col-other">150 to 400 MB</td>
+              </tr>
+              <tr>
+                <td class="col-label" data-i18n="c4">Media muxing</td>
+                <td class="col-bb" data-i18n="c4_b">Built-in Rust, zero FFmpeg</td>
+                <td class="col-other" data-i18n="c4_i">Basic browser capture</td>
+                <td class="col-other" data-i18n="c4_e">Usually needs yt-dlp and FFmpeg</td>
+              </tr>
+              <tr>
+                <td class="col-label" data-i18n="c5">Parallel segments</td>
+                <td class="col-bb">1 to 32 (work-stealing)</td>
+                <td class="col-other" data-i18n="c5_i">Up to 32</td>
+                <td class="col-other" data-i18n="c5_e">Varies</td>
+              </tr>
+              <tr>
+                <td class="col-label" data-i18n="c6">Arabic RTL support</td>
+                <td class="col-bb" data-i18n="c6_b">App and installer</td>
+                <td class="col-other" data-i18n="c6_i">Partial</td>
+                <td class="col-other" data-i18n="c6_e">Rarely complete</td>
+              </tr>
+              <tr>
+                <td class="col-label" data-i18n="c7">Admin rights</td>
+                <td class="col-bb" data-i18n="c7_b">Not required (per-user)</td>
+                <td class="col-other" data-i18n="c7_i">Often required</td>
+                <td class="col-other" data-i18n="c7_e">Varies</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
 
-    <section id="faq">
-      <h2 data-i18n="faq_h">FAQ &amp; Verification</h2>
-      <details open>
-        <summary data-i18n="q1">Why does Windows SmartScreen warn on first install?</summary>
-        <p data-i18n="a1">BarqBeam is an independent open-source project without a paid EV code-signing certificate yet. Click More info → Run anyway on your first install. The full source code and GitHub Actions CI builds are public, and later in-app updates pass minisign verification automatically.</p>
-        <code class="hash" dir="ltr">SHA-256 (BarqBeam_1.2.0_x64-setup.exe): F124B61D636670C800B69C072568E57DE99D62FB9F2C3D31E41DBE8D12C1CEF0</code>
-      </details>
-      <details>
-        <summary data-i18n="q2">How do I keep RAM at ~7 MB during downloads?</summary>
-        <p data-i18n="a2">BarqBeam enables the native Win32 progress window by default. Simply close the main window with X (to system tray) — WebView2 unloads completely while your downloads continue at full speed.</p>
-      </details>
-      <details>
-        <summary data-i18n="q3">Where can I report a bug, missing stream, or suggest BitTorrent?</summary>
-        <p data-i18n="a3">Join us on GitHub Discussions or open an issue — feedback on browser extension sites and upcoming features is always welcome.</p>
-      </details>
+    <!-- Verification & FAQ -->
+    <section id="faq" class="band">
+      <div class="container faq-grid">
+        <div>
+          <div class="band-head" style="margin-bottom:0">
+            <h2 data-i18n="faq_h">Verification and FAQ</h2>
+            <p data-i18n="faq_sub">Every release is built publicly through GitHub Actions and verified on update via minisign.</p>
+          </div>
+
+          <div class="verify-box" dir="ltr">
+            <div class="verify-head">
+              <span>SHA-256 · BarqBeam_1.2.0_x64-setup.exe</span>
+              <button class="keycap-btn" id="copyHash" type="button" data-i18n="copy">Copy</button>
+            </div>
+            <code class="verify-hash">F124B61D636670C800B69C072568E57DE99D62FB9F2C3D31E41DBE8D12C1CEF0</code>
+            <div class="verify-links">
+              <a href="https://github.com/qendral/barqbeam-releases/blob/main/SECURITY.md">SECURITY.md</a>
+              <a href="https://github.com/qendral/barqbeam-releases/actions">CI builds</a>
+              <a href="https://github.com/qendral/barqbeam-releases/releases/tag/v1.2.0">Release v1.2.0</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>
+              <span data-i18n="q1">Why does Windows SmartScreen warn on first install?</span>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </summary>
+            <p data-i18n="a1">BarqBeam does not have a paid EV code-signing certificate yet. Click More info, then Run anyway on the first install. All source code and release builds are public on GitHub, and subsequent in-app updates verify signatures automatically via minisign.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span data-i18n="q2">How do I keep memory usage around 7.0 MB during downloads?</span>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </summary>
+            <p data-i18n="a2">The native Win32 progress window is enabled by default. Close the main window with X to send it to the system tray; WebView2 unloads completely while active transfers continue at full speed.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span data-i18n="q3">Why is the browser extension loaded unpacked right now?</span>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </summary>
+            <p data-i18n="a3">It has not been submitted to the Chrome Web Store yet, so BarqBeam bundles the full MV3 extension folder directly inside the install directory. Loading it takes under a minute using the walkthrough above.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span data-i18n="q4">Where do I report a broken site or request BitTorrent support?</span>
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </summary>
+            <p data-i18n="a4">Open an issue or join GitHub Discussions. Site compatibility reports and feedback on whether BitTorrent belongs in BarqBeam help prioritize the roadmap.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Closing CTA -->
+    <section class="container closing">
+      <div>
+        <h2 data-i18n="close_h">Try BarqBeam on Windows 10 or 11</h2>
+        <p data-i18n="close_p">Free under the MIT license. 5.5 MB installer, no account required.</p>
+      </div>
+      <div class="closing-actions">
+        <a class="btn btn-primary" href="https://github.com/qendral/barqbeam-releases/releases/download/v1.2.0/BarqBeam_1.2.0_x64-setup.exe">
+          <span data-i18n="cta_dl">Download for Windows</span>
+          <span class="btn-meta">5.5 MB</span>
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/qendral/barqbeam-releases/releases/latest" data-i18n="close_rel">All releases</a>
+      </div>
     </section>
   </main>
 
+  <div class="container">
+    <div class="segment-divider" aria-hidden="true">
+      <span class="sage"></span>
+      <span></span>
+      <span class="accent"></span>
+      <span></span>
+      <span></span>
+    </div>
+  </div>
+
   <footer>
     <div class="container">
-      <div class="links">
-        <a href="https://github.com/qendral/barqbeam-releases">GitHub</a>
-        <a href="https://github.com/qendral/barqbeam-releases/releases/latest">Releases</a>
-        <a href="https://github.com/qendral/barqbeam-releases/discussions/1">Discussions</a>
-        <a href="https://github.com/qendral/scoop-bucket">Scoop Bucket</a>
-        <a href="https://raw.githubusercontent.com/qendral/barqbeam-releases/main/pad.xml">PAD XML</a>
-        <a href="https://github.com/qendral/barqbeam-releases/blob/main/LICENSE">MIT License</a>
-        <a href="https://github.com/qendral/barqbeam-releases/blob/main/THIRD_PARTY_NOTICES.md">Third-Party Notices</a>
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="#top">
+            <img src="assets/logo.png" alt="BarqBeam" width="22" height="22" />
+            <span>BarqBeam</span>
+          </a>
+          <p data-i18n="ft_desc">Free, MIT-licensed Windows download manager built in Rust and Tauri v2 with zero FFmpeg or yt-dlp bundles.</p>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="ft_prod">Project</h4>
+          <ul>
+            <li><a href="https://github.com/qendral/barqbeam-releases">GitHub</a></li>
+            <li><a href="https://github.com/qendral/barqbeam-releases/releases/latest">Releases</a></li>
+            <li><a href="https://github.com/qendral/barqbeam-releases/discussions/1">Discussions</a></li>
+            <li><a href="https://github.com/qendral/scoop-bucket">Scoop Bucket</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="ft_legal">Verification &amp; Legal</h4>
+          <ul>
+            <li><a href="https://github.com/qendral/barqbeam-releases/blob/main/SECURITY.md">Security</a></li>
+            <li><a href="https://raw.githubusercontent.com/qendral/barqbeam-releases/main/pad.xml">PAD XML</a></li>
+            <li><a href="https://github.com/qendral/barqbeam-releases/blob/main/LICENSE">MIT License</a></li>
+            <li><a href="https://github.com/qendral/barqbeam-releases/blob/main/THIRD_PARTY_NOTICES.md">Third-Party Notices</a></li>
+          </ul>
+        </div>
       </div>
-      <div>© 2026 BarqBeam · qendral · Icons: Solar Icons by 480 Design (CC BY 4.0)</div>
+
+      <div class="footer-bottom">
+        <span>© 2026 BarqBeam · qendral</span>
+        <span dir="ltr">Icons: Solar Icons by 480 Design (CC BY 4.0)</span>
+      </div>
     </div>
   </footer>
 
   <script>
+    /* 1. i18n dictionary (EN captured from initial DOM) */
     const ar = {
-      nav_features: "المزايا",
-      nav_shots: "الصور",
+      nav_arch: "البنية",
+      nav_proof: "الإثبات",
+      nav_setup: "الإضافة",
       nav_compare: "المقارنة",
-      nav_faq: "الأسئلة",
-      eyebrow: "v1.2.0 · مجاني ومفتوح المصدر (MIT) · ويندوز 10/11 (64 بت)",
-      hero_title: "مدير تحميلات سريع لويندوز مكتوب بـ Rust",
-      hero_lead: "تقسيم من 1 إلى 32 جزءاً، ودمج أصلي لـ YouTube وHLS وDASH دون FFmpeg أو yt-dlp، وإضافة متصفح مدمجة، واستهلاك قرابة 7 MB فقط من الذاكرة أثناء التحميل.",
-      cta_download: "تحميل v1.2.0 (.exe · 5.5 MB)",
-      cta_github: "عرض الكود على GitHub",
-      subnote: "بلا إعلانات · بلا فترة تجريبية · بلا تسجيل · دون صلاحيات مدير · مثبّت عربي وإنجليزي",
+      nav_faq: "التحقق",
+      nav_dl: "تحميل",
+      hero_ver: "رخصة MIT · ويندوز 10/11 (64 بت)",
+      hero_h1: "مدير تحميلات لويندوز بحجم 5.5\u00A0MB مكتوب بـ\u00A0Rust",
+      hero_lead: "تقسيم تكيّفي من 1 إلى 32 جزءاً عبر HTTP Range، ودمج مدمج لـ YouTube وHLS وDASH دون FFmpeg أو yt-dlp، مع إضافة متصفح مرفقة.",
+      cta_dl: "تحميل لويندوز",
+      cta_src: "عرض المصدر",
+      hero_meta: "بلا إعلانات، بلا فترة تجريبية، ودون صلاحيات مدير. يدعم العربية والإنجليزية.",
       copy: "نسخ",
-      st_size: "حجم المثبّت",
-      st_ram: "الرامات أثناء التحميل",
-      st_seg: "أجزاء متوازية",
-      st_deps: "اعتماد على FFmpeg/yt-dlp",
-      feat_h: "مبني بدون ثِقل أو إضافات خارجية",
-      feat_sub: "كل محركات التحميل والدمج تعمل مباشرة بلغة Rust دون Python أو FFmpeg أو yt-dlp.",
+      copied: "تم النسخ",
+      ins_lanes: "الأجزاء",
+      ins_pause: "إيقاف",
+      ins_resume: "استكمال",
+      ins_note: "محاكاة تفاعلية لتقسيم النطاقات",
+      ins_jump: "شاهد لقطة مدير المهام الحقيقية",
+      st_size: "مثبّت للمستخدم الحالي",
+      st_ram: "رامات مقاسة أثناء التحميل",
+      st_seg_val: "1 إلى 32",
+      st_seg: "أجزاء Range متوازية",
+      st_deps: "حزم FFmpeg أو yt-dlp خارجية",
+      diag_split: "تقسيم",
+      diag_done: "مكتوب على القرص",
+      diag_act: "جزء نشط",
+      diag_steal: "باقي مسحوب (Work-Steal)",
+      arch_h: "مبني محلياً بالكامل بلغة Rust",
+      arch_sub: "لا بيئة Python مرفقة، ولا ملف FFmpeg، ولا متصفح Electron يقيم في الذاكرة أثناء التنزيل.",
       f1_t: "محرك تحميل تكيّفي متعدد الأجزاء",
-      f1_p: "تقسيم من 1 إلى 32 اتصال HTTP Range مع work-stealing واستعادة تلقائية للاتصال وكتابة مباشرة على القرص.",
-      f2_t: "مدمجات Rust خالصة",
-      f2_p: "دمج MP4 وWebM/EBML وTS لـ YouTube (حتى 4K/8K مع ترجمات SRT/VTT) وHLS (AES-128) وDASH وVimeo وSoundCloud.",
-      f3_t: "استهلاك ~7 MB فقط",
-      f3_p: "عند إغلاق النافذة الرئيسية يُفرَّغ WebView2 تماماً وتظهر نافذة Win32 خفيفة للتحميل. وعند التصغير يُجمَّد المحرك عبر TrySuspend().",
-      f4_t: "إضافة متصفح MV3 مدمجة",
-      f4_p: "تلتقط الفيديو والصوت وShorts وقوائم التشغيل والروابط المحددة في Chrome وEdge وBrave وFirefox مع قائمة جودة على المشغّل.",
-      f5_t: "استخراج مباشر للمواقع",
-      f5_p: "دعم MediaFire وPixeldrain وGoFile تلقائياً، وتجديد الروابط المنتهية عند الاستئناف، وتمرير الكوكيز وBasic Auth.",
-      f6_t: "فحص وأتمتة ذكية",
-      f6_p: "فحص SHA-256/MD5 ومؤشر المساحة الحرة ومنع نوم الجهاز ومراقب حافظة اختياري ومجلد فرعي للموقع وتحديثات موقّعة بـ minisign.",
-      shot_h: "لقطات حقيقية من ويندوز",
-      shot_sub: "مقاسة مباشرة من مدير المهام أثناء تحميل فعلي لملف مقسّم إلى 5 أجزاء.",
-      cap_ram: "7.0 MB فقط من الذاكرة أثناء تحميل ملف من 5 أجزاء بسرعة 3.58 MB/s وبصفر عمليات WebView2.",
-      cap_home: "واجهة داكنة أنيقة بأيقونات Solar ودعم كامل للعربية وRTL.",
-      cap_ytw: "قائمة الجودات والأحجام مباشرة على مشغّل YouTube.",
-      cap_yth: "زر مصغّر سريع في الصفحة الرئيسية لـ YouTube.",
-      vid_h: "شرح تفعيل الإضافة في 55 ثانية",
-      vid_sub: "الإضافة مدمجة داخل مجلد تثبيت BarqBeam — شاهد الفيديو لتفعيلها على Chrome أو Edge أو Brave أو Firefox.",
-      cmp_h: "مقارنة BarqBeam مع IDM وبرامج Electron",
-      cmp_sub: "نظرة سريعة جنباً إلى جنب.",
-      th_feat: "الميزة",
+      f1_p: "يقسّم الملفات عبر 1 إلى 32 اتصال HTTP Range. الأجزاء التي تنتهي تسحب الباقي من الاتصالات الأبطأ وتكتب مباشرة على القرص دون وقفة دمج.",
+      f3_t: "التحويل إلى نافذة Win32 أصلية",
+      f3_p: "إغلاق النافذة الرئيسية يفرّغ WebView2 بالكامل وينقل التحميل إلى نافذة Win32 أصلية (~7.0 MB رام). التصغير يجمّد المحرك عبر TrySuspend().",
+      f2_t: "مدمجات وسائط بـ Rust خالص",
+      f2_p: "دمج MP4 وWebM/EBML وTS لـ YouTube (حتى 4K/8K مع SABR وترجمات SRT/VTT) وHLS (AES-128) وDASH وVimeo وSoundCloud.",
+      f4_t: "إضافة متصفح MV3 مرفقة",
+      f4_p: "تلتقط البث التكيّفي وShorts وقوائم التشغيل والروابط المحددة على Chrome وEdge وBrave وFirefox مع قائمة جودات على المشغّل.",
+      f6_t: "استخراج الروابط والتحقق",
+      f6_p: "استخراج مباشر من MediaFire وPixeldrain وGoFile، وتجديد الروابط المنتهية، وتمرير الكوكيز، وفحص SHA-256/MD5، وحارس المساحة، وتحديثات minisign.",
+      proto_lbl: "الصيغ المدعومة",
+      proof_h: "لقطات مقاسة على ويندوز",
+      proof_sub: "صور غير معدّلة مباشرة من مدير المهام وYouTube والواجهة الرئيسية.",
+      tab_ram: "مدير المهام",
+      tab_ytw: "مشغّل YouTube",
+      tab_yth: "رئيسية YouTube",
+      tab_home: "الواجهة الرئيسية",
+      cap_ram: "7.0 MB فقط من الذاكرة في مدير المهام أثناء تحميل ملف من 5 أجزاء بسرعة 3.58 MB/s وبصفر عمليات WebView2.",
+      cap_ytw: "قائمة الجودات والأحجام مباشرة فوق مشغّل YouTube مع نافذة التحميل الجديدة.",
+      cap_yth: "قائمة جودات مدمجة مباشرة على الصفحة الرئيسية لـ YouTube.",
+      cap_home: "الواجهة الرئيسية الداكنة مع القوائم والتصنيفات ودعم كامل للعربية وRTL.",
+      vid_h: "تفعيل الإضافة في 55 ثانية",
+      vid_sub: "الإضافة مرفقة داخل مجلد تثبيت BarqBeam. ثلاث خطوات سريعة لحين نشرها على متجر Chrome.",
+      s1_t: "افتح مجلد الإضافة المرفق",
+      s1_p: "يُثبّت بجانب الملف التنفيذي مباشرة بعد التثبيت.",
+      s2_t: "حمّل المجلد غير المضغوط",
+      s2_p: "فعّل وضع المطوّر في صفحة الإضافات واختر مجلد الإضافة.",
+      s3_t: "التقط الفيديوهات والروابط",
+      s3_p: "اختر الجودة من المشغّل أو أرسل الروابط المحددة بصمت.",
+      vid_direct: "فتح الفيديو مباشرة على YouTube",
+      vf_title: "طريقة إضافة MV3 المرفقة",
+      vf_sub: "اضغط لتحميل المشغّل المدمج (وضع الخصوصية)",
+      cmp_h: "مقارنة BarqBeam",
+      cmp_sub: "مقارنة مباشرة مع IDM وبرامج التحميل المبنية على Electron.",
+      th_crit: "المعيار",
       th_elec: "برامج Electron المعتادة",
-      c1: "الترخيص والإعلانات", c1_b: "مجاني، مفتوح المصدر (MIT)، بلا إعلانات", c1_i: "مدفوع بعد 30 يوماً", c1_e: "يختلف",
+      c1: "الترخيص والإعلانات", c1_b: "مفتوح المصدر (MIT)، بلا إعلانات", c1_i: "مدفوع بعد 30 يوماً", c1_e: "يختلف",
       c2: "حجم المثبّت",
-      c3: "رامات الخلفية أثناء التحميل",
-      c4: "دمج YouTube / HLS / DASH", c4_b: "Rust مدمج دون FFmpeg", c4_i: "التقاط أساسي", c4_e: "يحتاج yt-dlp وFFmpeg",
-      c5: "الأجزاء المتوازية", c5_e: "يختلف",
-      c6: "العربية وRTL", c6_b: "البرنامج والمثبّت بالكامل", c6_i: "محدود", c6_e: "نادراً ما يكتمل",
-      c7: "صلاحيات مدير للتثبيت", c7_b: "غير مطلوبة", c7_i: "غالباً مطلوبة", c7_e: "يختلف",
-      faq_h: "الأسئلة الشائعة والتحقق",
+      c3: "رامات الخلفية أثناء التحميل", c3_i: "منخفضة (C++ أصلي)",
+      c4: "دمج الوسائط", c4_b: "Rust مدمج دون FFmpeg", c4_i: "التقاط أساسي", c4_e: "يحتاج غالباً yt-dlp وFFmpeg",
+      c5: "الأجزاء المتوازية", c5_i: "حتى 32", c5_e: "يختلف",
+      c6: "دعم العربية وRTL", c6_b: "البرنامج والمثبّت", c6_i: "جزئي", c6_e: "نادراً ما يكتمل",
+      c7: "صلاحيات مدير", c7_b: "غير مطلوبة (للمستخدم)", c7_i: "غالباً مطلوبة", c7_e: "يختلف",
+      faq_h: "التحقق والأسئلة الشائعة",
+      faq_sub: "كل إصدار يُبنى علناً عبر GitHub Actions ويُتحقق من تحديثاته عبر minisign.",
       q1: "لماذا يظهر تحذير Windows SmartScreen عند أول تثبيت؟",
-      a1: "BarqBeam مشروع مستقل مفتوح المصدر لا يملك شهادة EV مدفوعة بعد. اضغط More info ثم Run anyway في التثبيت الأول فقط، وجميع التحديثات اللاحقة موقّعة بـ minisign.",
-      q2: "كيف أُبقي استهلاك الذاكرة قرابة 7 MB أثناء التحميل؟",
-      a2: "نافذة التقدم الخفيفة مفعّلة افتراضياً؛ فقط أغلق النافذة الرئيسية بزر X وسيُفرَّغ WebView2 تلقائياً بينما يستمر التحميل.",
-      q3: "أين أبلّغ عن موقع أو أقترح إضافة التورنت؟",
-      a3: "شاركنا مباشرة في GitHub Discussions أو افتح Issue — نرحّب بكل اقتراح وتجربة."
+      a1: "لا يمتلك BarqBeam شهادة توقيع EV مدفوعة بعد. اضغط More info ثم Run anyway في التثبيت الأول فقط. الكود المصدري وبناءات الإصدار علنية على GitHub، والتحديثات التالية موقّعة تلقائياً بـ minisign.",
+      q2: "كيف أُبقي استهلاك الذاكرة قرابة 7.0 MB أثناء التحميل؟",
+      a2: "نافذة التقدم Win32 مفعّلة افتراضياً. أغلق النافذة الرئيسية بزر X لتبقى في شريط المهام، وسيُفرَّغ WebView2 بالكامل بينما يستمر التحميل.",
+      q3: "لماذا تُثبَّت إضافة المتصفح يدوياً من المجلد حالياً؟",
+      a3: "لم تُنشر على متجر Chrome بعد، لذا تُرفق كاملة داخل مجلد التثبيت. تفعيلها يستغرق أقل من دقيقة حسب الشرح أعلاه.",
+      q4: "أين أبلّغ عن موقع لا يعمل أو أقترح دعم BitTorrent؟",
+      a4: "افتح Issue أو شارك في GitHub Discussions. بلاغات المواقع ورأيك حول إضافة BitTorrent تساعد في ترتيب الأولويات.",
+      close_h: "جرّب BarqBeam على ويندوز 10 أو 11",
+      close_p: "مجاني برخصة MIT. مثبّت 5.5 MB بدون حساب.",
+      close_rel: "كل الإصدارات",
+      ft_desc: "مدير تحميلات مجاني ومفتوح المصدر (MIT) لويندوز مبني بـ Rust وTauri v2 دون FFmpeg أو yt-dlp.",
+      ft_prod: "المشروع",
+      ft_legal: "التحقق والقانوني"
     };
 
     const en = {};
     document.querySelectorAll("[data-i18n]").forEach(el => {
       en[el.dataset.i18n] = el.textContent.trim();
     });
+    en.copied = "Copied";
+    en.ins_resume = "Resume";
 
     let currentLang = "en";
-    const btn = document.getElementById("langToggle");
+    const langBtn = document.getElementById("langToggle");
     function setLang(lang) {
       currentLang = lang;
       document.documentElement.lang = lang;
       document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-      btn.textContent = lang === "ar" ? "English" : "العربية";
+      langBtn.textContent = lang === "ar" ? "English" : "العربية";
       document.querySelectorAll("[data-i18n]").forEach(el => {
         const k = el.dataset.i18n;
         if (lang === "ar" && ar[k]) el.textContent = ar[k];
         else if (en[k]) el.textContent = en[k];
       });
+      renderActiveShot();
+      renderLanes();
+      updateInsToggleLabel();
     }
-    btn.addEventListener("click", () => setLang(currentLang === "en" ? "ar" : "en"));
+    langBtn.addEventListener("click", () => setLang(currentLang === "en" ? "ar" : "en"));
 
-    document.getElementById("copyBtn").addEventListener("click", async (e) => {
-      const text = "scoop bucket add qendral https://github.com/qendral/scoop-bucket && scoop install barqbeam";
-      try {
-        await navigator.clipboard.writeText(text);
-        const orig = e.target.textContent;
-        e.target.textContent = currentLang === "ar" ? "تم النسخ!" : "Copied!";
-        setTimeout(() => { e.target.textContent = orig; }, 1600);
-      } catch {}
+    /* Mobile drawer */
+    const menuBtn = document.getElementById("menuBtn");
+    const mobileDrawer = document.getElementById("mobileDrawer");
+    menuBtn.addEventListener("click", () => {
+      const open = mobileDrawer.classList.toggle("open");
+      menuBtn.setAttribute("aria-expanded", String(open));
     });
+    mobileDrawer.querySelectorAll("a").forEach(a => a.addEventListener("click", () => {
+      mobileDrawer.classList.remove("open");
+      menuBtn.setAttribute("aria-expanded", "false");
+    }));
+
+    /* Copy buttons */
+    function bindCopy(id, value) {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          btn.textContent = currentLang === "ar" ? ar.copied : en.copied;
+          setTimeout(() => {
+            btn.textContent = currentLang === "ar" ? ar.copy : en.copy;
+          }, 1500);
+        } catch {}
+      });
+    }
+    bindCopy("copyScoop", "scoop bucket add qendral https://github.com/qendral/scoop-bucket && scoop install barqbeam");
+    bindCopy("copyHash", "F124B61D636670C800B69C072568E57DE99D62FB9F2C3D31E41DBE8D12C1CEF0");
+
+    /* 2. Proof screenshot switcher */
+    const shots = {
+      ram: {
+        src: "assets/ram-clean.webp",
+        w: 1920, h: 910,
+        alt: "Windows Task Manager showing BarqBeam using 7.0 MB RAM during an active 5-part download at 3.58 MB/s with zero WebView2 processes",
+        meta: "7.0 MB RAM · 1.4% CPU · 5 parts",
+        capKey: "cap_ram"
+      },
+      ytw: {
+        src: "assets/yt-watch.webp",
+        w: 1882, h: 784,
+        alt: "BarqBeam YouTube watch page quality picker showing 14 qualities alongside the New Download dialog",
+        meta: "14 qualities · MP4 / WebM",
+        capKey: "cap_ytw"
+      },
+      yth: {
+        src: "assets/yt-home.webp",
+        w: 1877, h: 776,
+        alt: "BarqBeam extension quality dropdown open on the YouTube home feed",
+        meta: "18 qualities · Up to 4K",
+        capKey: "cap_yth"
+      },
+      home: {
+        src: "assets/home.webp",
+        w: 1920, h: 1016,
+        alt: "BarqBeam desktop application main window with queues, categories, and dark graphite theme",
+        meta: "Tauri v2 · EN / AR RTL",
+        capKey: "cap_home"
+      }
+    };
+    let activeShot = "ram";
+    const proofImg = document.getElementById("proofImg");
+    const proofCap = document.getElementById("proofCap");
+    const proofMeta = document.getElementById("proofMeta");
+    function renderActiveShot() {
+      const s = shots[activeShot];
+      proofImg.src = s.src;
+      proofImg.width = s.w;
+      proofImg.height = s.h;
+      proofImg.alt = s.alt;
+      proofMeta.textContent = s.meta;
+      proofCap.textContent = currentLang === "ar" ? ar[s.capKey] : en[s.capKey];
+    }
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeShot = btn.dataset.shot;
+        document.querySelectorAll(".tab-btn").forEach(b => {
+          b.setAttribute("aria-selected", String(b === btn));
+        });
+        renderActiveShot();
+      });
+    });
+
+    /* 3. Click-to-play video facade (privacy-enhanced embed, zero Error 153 on load) */
+    const playBtn = document.getElementById("playVideoBtn");
+    const videoShell = document.getElementById("videoShell");
+    if (playBtn) {
+      playBtn.addEventListener("click", () => {
+        const iframe = document.createElement("iframe");
+        iframe.src = "https://www.youtube-nocookie.com/embed/6rKEOtQPAIc?autoplay=1&rel=0";
+        iframe.title = "How to install the BarqBeam browser extension";
+        iframe.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture";
+        iframe.allowFullscreen = true;
+        iframe.setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+        videoShell.replaceChildren(iframe);
+      });
+    }
+
+    /* 4. Interactive Byte-Range Engine Preview (transform: scaleX only) */
+    const TOTAL_MB = 105.34;
+    const MAX_VISIBLE_LANES = 5;
+    let laneCount = 8;
+    let running = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let lanes = [];
+    let rangeFills = [];
+    let rowEls = [];
+    let lastTs = 0;
+
+    const rangeMapEl = document.getElementById("rangeMap");
+    const laneListEl = document.getElementById("laneList");
+    const insProgress = document.getElementById("insProgress");
+    const insSpeed = document.getElementById("insSpeed");
+    const insStatus = document.getElementById("insStatus");
+    const insToggle = document.getElementById("insToggle");
+    const insToggleText = document.getElementById("insToggleText");
+    const insToggleIcon = document.getElementById("insToggleIcon");
+    const insReset = document.getElementById("insReset");
+
+    function updateInsToggleLabel() {
+      const done = lanes.length > 0 && lanes.every(l => l.pct >= 1);
+      if (done) {
+        insToggleText.textContent = currentLang === "ar" ? "إعادة" : "Replay";
+        insToggleIcon.innerHTML = '<polygon points="7 5 19 12 7 19 7 5"/>';
+        return;
+      }
+      if (running) {
+        insToggleText.textContent = currentLang === "ar" ? ar.ins_pause : en.ins_pause;
+        insToggleIcon.innerHTML = '<rect x="7" y="5" width="3" height="14" rx="1"/><rect x="14" y="5" width="3" height="14" rx="1"/>';
+      } else {
+        insToggleText.textContent = currentLang === "ar" ? ar.ins_resume : en.ins_resume;
+        insToggleIcon.innerHTML = '<polygon points="7 5 19 12 7 19 7 5"/>';
+      }
+    }
+
+    function initLanes(count) {
+      laneCount = count;
+      const each = TOTAL_MB / count;
+      lanes = Array.from({ length: count }, (_, i) => {
+        // Stagger initial progress so first frame feels alive and asymmetric
+        const seed = [0.92, 0.74, 0.46, 1.0, 0.28, 0.61, 0.14, 0.08];
+        const pct = count === 4 ? [0.86, 0.52, 0.18, 1.0][i] : seed[i % seed.length] * (i < 5 ? 1 : 0.45);
+        const speed = 0.42 + ((i * 37) % 11) * 0.065;
+        return {
+          id: i + 1,
+          size: each,
+          pct: Math.min(1, pct),
+          baseSpeed: speed
+        };
+      });
+
+      // Build top segmented byte-range bar
+      rangeMapEl.style.gridTemplateColumns = `repeat(${count}, minmax(0, 1fr))`;
+      rangeMapEl.innerHTML = "";
+      rangeFills = lanes.map(() => {
+        const cell = document.createElement("div");
+        cell.className = "range-cell";
+        const fill = document.createElement("div");
+        fill.className = "range-fill";
+        cell.appendChild(fill);
+        rangeMapEl.appendChild(cell);
+        return fill;
+      });
+
+      // Build max 5 lane detail rows + quiet overflow summary
+      laneListEl.innerHTML = "";
+      rowEls = [];
+      const shown = Math.min(count, MAX_VISIBLE_LANES);
+      for (let i = 0; i < shown; i++) {
+        const row = document.createElement("div");
+        row.className = "lane-row";
+        row.innerHTML = `
+          <span class="lane-id">#${i + 1}</span>
+          <div class="lane-track"><div class="lane-fill"></div></div>
+          <span class="lane-bytes"></span>
+          <span class="lane-state"></span>
+        `;
+        laneListEl.appendChild(row);
+        rowEls.push({
+          fill: row.querySelector(".lane-fill"),
+          bytes: row.querySelector(".lane-bytes"),
+          state: row.querySelector(".lane-state")
+        });
+      }
+      if (count > MAX_VISIBLE_LANES) {
+        const more = document.createElement("div");
+        more.className = "lane-more";
+        more.id = "laneMore";
+        laneListEl.appendChild(more);
+      }
+      renderLanes();
+      updateInsToggleLabel();
+    }
+
+    function renderLanes() {
+      let downloaded = 0;
+      let activeSpeed = 0;
+      let doneCount = 0;
+      const isAr = currentLang === "ar";
+
+      lanes.forEach((l, i) => {
+        downloaded += l.size * l.pct;
+        const isDone = l.pct >= 0.999;
+        if (isDone) doneCount++;
+        else activeSpeed += l.baseSpeed;
+
+        const rf = rangeFills[i];
+        rf.style.transform = `scaleX(${l.pct.toFixed(4)})`;
+        rf.classList.toggle("done", isDone);
+
+        if (i < rowEls.length) {
+          const el = rowEls[i];
+          el.fill.style.transform = `scaleX(${l.pct.toFixed(4)})`;
+          el.fill.classList.toggle("done", isDone);
+          el.bytes.textContent = `${(l.size * l.pct).toFixed(1)} / ${l.size.toFixed(1)}`;
+          el.state.textContent = isDone ? (isAr ? "مكتمل" : "Done") : (running ? (isAr ? "نشط" : "Active") : (isAr ? "متوقف" : "Paused"));
+          el.state.className = "lane-state " + (isDone ? "done" : (running ? "active" : ""));
+        }
+      });
+
+      const moreEl = document.getElementById("laneMore");
+      if (moreEl) {
+        const rem = laneCount - MAX_VISIBLE_LANES;
+        moreEl.innerHTML = isAr
+          ? `<span dir="ltr">+${rem}</span> أجزاء متوازية تعمل في الخلفية`
+          : `+${rem} parallel lanes active in background`;
+      }
+
+      const pctAll = Math.min(100, Math.round((downloaded / TOTAL_MB) * 100));
+      insProgress.textContent = `${Math.min(TOTAL_MB, downloaded).toFixed(2)} / ${TOTAL_MB.toFixed(2)} MB (${pctAll}%)`;
+
+      const allDone = doneCount === lanes.length;
+      if (allDone) {
+        insSpeed.textContent = "0.00 MB/s";
+        insStatus.textContent = isAr ? "مكتمل" : "Complete";
+        insStatus.className = "ins-status done";
+      } else if (!running) {
+        insSpeed.textContent = "0.00 MB/s";
+        insStatus.textContent = isAr ? "متوقف" : "Paused";
+        insStatus.className = "ins-status paused";
+      } else {
+        const simSpeed = Math.min(14.8, activeSpeed * (laneCount <= 8 ? 1.15 : 0.72));
+        insSpeed.textContent = `${simSpeed.toFixed(2)} MB/s`;
+        insStatus.textContent = isAr ? "جارٍ التحميل" : "Downloading";
+        insStatus.className = "ins-status";
+      }
+    }
+
+    function tick(ts) {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.08, (ts - lastTs) / 1000);
+      lastTs = ts;
+
+      if (running) {
+        let active = false;
+        lanes.forEach(l => {
+          if (l.pct < 1) {
+            active = true;
+            // Subtle deterministic pacing so work-stealing effect reads calmly
+            l.pct = Math.min(1, l.pct + (l.baseSpeed * 0.085 * dt) / (l.size / 13.2));
+          }
+        });
+        renderLanes();
+        if (!active) {
+          running = false;
+          updateInsToggleLabel();
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    document.querySelectorAll(".seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const count = Number(btn.dataset.seg);
+        document.querySelectorAll(".seg-btn").forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+        running = true;
+        initLanes(count);
+      });
+    });
+    insToggle.addEventListener("click", () => {
+      if (lanes.every(l => l.pct >= 1)) {
+        running = true;
+        initLanes(laneCount);
+        return;
+      }
+      running = !running;
+      renderLanes();
+      updateInsToggleLabel();
+    });
+    insReset.addEventListener("click", () => {
+      running = true;
+      initLanes(laneCount);
+    });
+
+    initLanes(8);
+    if (window.location.hash === "#ar") setLang("ar");
+    requestAnimationFrame(tick);
   </script>
 </body>
 </html>

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: GitHub Discussions
+    url: https://github.com/qendral/barqbeam-releases/discussions/1
+    about: Ask questions, share site tips, or discuss roadmap ideas like BitTorrent support.
+  - name: Security Vulnerability
+    url: https://github.com/qendral/barqbeam-releases/blob/main/SECURITY.md
+    about: Please report security issues privately using SECURITY.md.

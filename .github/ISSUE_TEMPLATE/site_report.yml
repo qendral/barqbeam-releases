@@ -1,0 +1,32 @@
+name: Broken site or stream
+description: Report a website or video stream that failed to capture or download the right quality.
+labels: ["site-support"]
+body:
+  - type: input
+    id: site
+    attributes:
+      label: Site / host name
+      placeholder: e.g. YouTube Shorts, Vimeo, MediaFire, HLS stream
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and extension status
+      placeholder: e.g. Edge 131, unpacked extension reloaded
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: BarqBeam version
+      placeholder: e.g. 1.2.0
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Expected vs actual behavior
+      description: Mention missing qualities, error codes (e.g. code 2), or muxing issues. Avoid sharing private cookies or auth tokens.
+    validations:
+      required: true

@@ -165,39 +165,34 @@ fn trim_webview_tree_working_set() {
     }
 }
 
-fn apply_memory_target_level_all(app: &AppHandle, low: bool) {
+fn apply_memory_target_level_unfocused(app: &AppHandle) {
     for win in app.webview_windows().values() {
-        apply_memory_target_level(win, low);
+        if !win.is_focused().unwrap_or(false) {
+            apply_memory_target_level(win, true);
+        }
     }
-}
-
-fn any_window_focused(app: &AppHandle) -> bool {
-    app.webview_windows()
-        .values()
-        .any(|w| w.is_focused().unwrap_or(false))
 }
 
 fn schedule_idle_reduction(app: AppHandle, gen: u64, initial_delay: Duration) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(initial_delay).await;
-        if IDLE_GEN.load(Ordering::SeqCst) != gen {
-            return;
-        }
-        if app.webview_windows().is_empty() || any_window_focused(&app) {
+        if IDLE_GEN.load(Ordering::SeqCst) != gen || app.webview_windows().is_empty() {
             return;
         }
 
+        // Shift every unfocused window (including "main" even if a small popup has focus)
+        // to Low memory mode, leaving the currently focused window in Normal mode.
         IS_LOW_MEM.store(true, Ordering::SeqCst);
-        apply_memory_target_level_all(&app, true);
+        apply_memory_target_level_unfocused(&app);
 
         tokio::time::sleep(Duration::from_millis(1000)).await;
-        if IDLE_GEN.load(Ordering::SeqCst) != gen || app.webview_windows().is_empty() || any_window_focused(&app) {
+        if IDLE_GEN.load(Ordering::SeqCst) != gen || app.webview_windows().is_empty() {
             return;
         }
         trim_webview_tree_working_set();
 
         tokio::time::sleep(Duration::from_secs(8)).await;
-        if IDLE_GEN.load(Ordering::SeqCst) != gen || app.webview_windows().is_empty() || any_window_focused(&app) {
+        if IDLE_GEN.load(Ordering::SeqCst) != gen || app.webview_windows().is_empty() {
             return;
         }
         trim_webview_tree_working_set();
@@ -230,16 +225,19 @@ pub fn on_main_created(app: &AppHandle) {
     });
 }
 
-/// Switches focused window back to `Normal`, and shifts all open WebView2 windows
-/// to `Low` + trims their working set once none of BarqBeam's windows are focused.
+/// Restores a focused window to `Normal`. Focusing a popup does NOT cancel `"main"`'s
+/// pending idle trim, so `"main"` still drops down independently as soon as it loses focus.
 pub fn on_window_focused(app: &AppHandle, label: &str, focused: bool) {
-    let gen = IDLE_GEN.fetch_add(1, Ordering::SeqCst) + 1;
     if focused {
-        IS_LOW_MEM.store(false, Ordering::SeqCst);
+        if label == "main" {
+            IDLE_GEN.fetch_add(1, Ordering::SeqCst);
+            IS_LOW_MEM.store(false, Ordering::SeqCst);
+        }
         if let Some(win) = app.get_webview_window(label) {
             apply_memory_target_level(&win, false);
         }
     } else {
+        let gen = IDLE_GEN.fetch_add(1, Ordering::SeqCst) + 1;
         schedule_idle_reduction(app.clone(), gen, Duration::from_millis(1500));
     }
 }

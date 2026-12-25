@@ -78,6 +78,7 @@
       --accent-soft: rgba(77, 142, 247, 0.12);
       --sage: #52b788;
       --sage-soft: rgba(82, 183, 136, 0.12);
+      --amber: #d99b43;
 
       --font-sans: "Schibsted Grotesk", "Segoe UI", system-ui, sans-serif;
       --font-ar: "Readex Pro", "Segoe UI", "Tahoma", system-ui, sans-serif;
@@ -127,7 +128,7 @@
       padding: 0 32px;
     }
 
-    /* Subtle entrance */
+    /* Entrances (GPU-only transform + opacity) */
     .reveal {
       opacity: 0;
       transform: translateY(10px);
@@ -135,16 +136,25 @@
     }
     .reveal.d1 { animation-delay: 50ms; }
     .reveal.d2 { animation-delay: 100ms; }
-    .reveal.d3 { animation-delay: 150ms; }
     @keyframes enter {
       to { opacity: 1; transform: translateY(0); }
+    }
+    .js-sr .sr {
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 420ms var(--ease), transform 420ms var(--ease);
+    }
+    .js-sr .sr.in {
+      opacity: 1;
+      transform: translateY(0);
     }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       .reveal { opacity: 1; transform: none; animation: none; }
+      .js-sr .sr { opacity: 1; transform: none; transition: none; }
     }
 
-    /* Header: quiet, solid, hairline */
+    /* Header: solid, quiet, hairline + signature 5-segment reading rail */
     .site-header {
       position: sticky;
       top: 0;
@@ -170,29 +180,23 @@
       color: var(--ink);
       white-space: nowrap;
     }
-    .brand img {
-      width: 24px;
-      height: 24px;
-      object-fit: contain;
-    }
+    .brand img { width: 24px; height: 24px; object-fit: contain; }
     .nav-center {
       display: flex;
       align-items: center;
       gap: 28px;
     }
     .nav-center a {
+      position: relative;
       font-size: 14px;
       font-weight: 400;
       color: var(--ink-2);
       transition: color 140ms var(--ease);
       white-space: nowrap;
     }
-    .nav-center a:hover { color: var(--ink); }
-    .nav-right {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+    .nav-center a:hover,
+    .nav-center a.active { color: var(--ink); }
+    .nav-right { display: flex; align-items: center; gap: 12px; }
     .lang-btn {
       height: 32px;
       padding: 0 12px;
@@ -224,6 +228,34 @@
     }
     .nav-cta:hover { opacity: 0.9; }
     .nav-cta:active { transform: scale(0.98); }
+
+    /* Signature 2px segmented reading rail pinned along bottom of header */
+    .read-rail {
+      position: absolute;
+      inset-inline: 0;
+      bottom: -1px;
+      height: 2px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 3px;
+      pointer-events: none;
+    }
+    .rr-cell {
+      position: relative;
+      height: 100%;
+      overflow: hidden;
+    }
+    .rr-fill {
+      position: absolute;
+      inset: 0;
+      background: var(--accent);
+      transform-origin: left center;
+      transform: scaleX(0);
+      will-change: transform;
+      transition: background-color 180ms var(--ease);
+    }
+    html[dir="rtl"] .rr-fill { transform-origin: right center; }
+    .rr-fill.done { background: var(--sage); }
 
     .menu-btn {
       display: none;
@@ -262,7 +294,7 @@
       stroke-linejoin: round;
     }
 
-    /* Hero: Asymmetric split, instant product utility above the fold */
+    /* Hero: Asymmetric split */
     .hero {
       padding: 64px 0 56px;
       display: grid;
@@ -284,13 +316,12 @@
     html[dir="rtl"] .release-link .ico { transform: scaleX(-1); }
     html[dir="rtl"] .ins-status,
     html[dir="rtl"] .lane-state,
-    html[dir="rtl"] .lane-more,
     html[dir="rtl"] .spec-val-text { font-family: var(--font-ar); }
     html[dir="rtl"] .ins-controls { direction: rtl; }
     html[dir="rtl"] .lane-more { font-family: var(--font-ar); direction: rtl; text-align: start; }
-    .spec-val, .btn-meta, .proof-metrics {
-      unicode-bidi: isolate;
-    }
+    html[dir="rtl"] .ins-event { font-family: var(--font-ar); direction: rtl; text-align: start; }
+    .spec-val, .btn-meta, .proof-metrics { unicode-bidi: isolate; }
+
     .release-link .ver {
       color: var(--ink);
       font-family: var(--font-mono);
@@ -343,10 +374,7 @@
       white-space: nowrap;
     }
     .btn:active { transform: scale(0.98); }
-    .btn-primary {
-      background: var(--ink);
-      color: var(--bg);
-    }
+    .btn-primary { background: var(--ink); color: var(--bg); }
     .btn-primary:hover { opacity: 0.92; }
     .btn-primary .btn-meta {
       font-family: var(--font-mono);
@@ -367,16 +395,11 @@
     .hero-meta {
       font-size: 13px;
       color: var(--ink-3);
-      margin-bottom: 28px;
+      margin-bottom: 24px;
     }
 
-    /* Scoop command strip (fully legible, zero horizontal clip) */
-    .cli-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 10px 10px 10px 14px;
+    /* Install & Verify Switcher (Upgrade 4) */
+    .cli-box {
       background: var(--bg-deep);
       border: 1px solid var(--line);
       border-radius: 8px;
@@ -384,7 +407,44 @@
       min-width: 0;
       overflow: hidden;
     }
-    html[dir="rtl"] .cli-row { padding: 10px 14px 10px 10px; }
+    .cli-tabs {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--line);
+      padding: 0 10px;
+      gap: 8px;
+    }
+    .cli-tab-list { display: flex; gap: 2px; }
+    .cli-tab {
+      position: relative;
+      height: 34px;
+      padding: 0 10px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--ink-3);
+      transition: color 140ms var(--ease);
+      white-space: nowrap;
+    }
+    .cli-tab:hover { color: var(--ink-2); }
+    .cli-tab[aria-selected="true"] { color: var(--ink); }
+    .cli-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      inset-inline: 10px;
+      bottom: -1px;
+      height: 1px;
+      background: var(--accent);
+    }
+    .cli-body {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 10px 12px 14px;
+      min-width: 0;
+    }
+    html[dir="rtl"] .cli-body { padding: 12px 14px 12px 10px; }
     .cli-code {
       display: grid;
       gap: 2px;
@@ -397,6 +457,7 @@
     }
     .cli-code::-webkit-scrollbar { display: none; }
     .cli-code span { display: block; white-space: nowrap; }
+    .cli-code .muted { color: var(--ink-3); }
     .cli-prompt { color: var(--ink-3); user-select: none; margin-right: 6px; display: inline !important; }
     .keycap-btn {
       flex: 0 0 auto;
@@ -412,9 +473,27 @@
     }
     .keycap-btn:hover { color: var(--ink); background: var(--raised-hover); }
 
-    /* Signature interactive moment: Native Win32 Transfer Inspector */
-    .inspector-wrap { width: 100%; min-width: 0; }
+    /* Architectural SVG crosshair ruler behind Hero Inspector ONLY (Upgrade 6) */
+    .inspector-wrap {
+      position: relative;
+      width: 100%;
+      min-width: 0;
+      padding: 20px;
+      margin: -20px;
+    }
+    .ruler-bg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath d='M40 0H0V40' fill='none' stroke='%23eaecef' stroke-opacity='0.045' stroke-width='1'/%3E%3Cpath d='M20 18v4M18 20h4' fill='none' stroke='%23eaecef' stroke-opacity='0.07' stroke-width='1'/%3E%3C/svg%3E");
+      background-size: 40px 40px;
+      -webkit-mask-image: radial-gradient(ellipse 78% 72% at 50% 50%, #000 30%, transparent 80%);
+      mask-image: radial-gradient(ellipse 78% 72% at 50% 50%, #000 30%, transparent 80%);
+    }
+
+    /* Signature Moment: Native Win32 Transfer Inspector with Work-Stealing */
     .inspector {
+      position: relative;
       background: var(--surface);
       border: 1px solid var(--line-strong);
       border-radius: 16px;
@@ -441,11 +520,7 @@
       color: var(--ink-2);
     }
     .ins-title img { width: 16px; height: 16px; flex: 0 0 16px; }
-    .ins-title span {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+    .ins-title span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ins-status {
       font-family: var(--font-mono);
       font-size: 12px;
@@ -479,7 +554,6 @@
       white-space: nowrap;
     }
 
-    /* Signature Byte-Range Segment Map */
     .range-map {
       display: grid;
       gap: 2px;
@@ -503,6 +577,15 @@
       transition: background-color 200ms var(--ease);
     }
     .range-fill.done { background: var(--sage); }
+    .range-fill.slow { background: var(--amber); }
+    .range-steal {
+      position: absolute;
+      inset: 0;
+      background: rgba(77, 142, 247, 0.42);
+      transform-origin: right center;
+      transform: scaleX(0);
+      will-change: transform;
+    }
 
     .ins-stats {
       display: flex;
@@ -514,21 +597,32 @@
       font-size: 12px;
       color: var(--ink-3);
       font-variant-numeric: tabular-nums;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
     }
     .ins-stats strong { font-weight: 500; color: var(--ink-2); }
+
+    .ins-event {
+      min-height: 20px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-3);
+      margin-bottom: 10px;
+      transition: color 180ms var(--ease);
+    }
+    .ins-event.highlight { color: var(--accent); }
+    .ins-event.warn { color: var(--amber); }
 
     .lane-list {
       border-top: 1px solid var(--line);
       padding-top: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
       display: grid;
       gap: 8px;
     }
     .lane-row {
       display: grid;
-      grid-template-columns: 32px minmax(0, 1fr) 92px 54px;
-      gap: 12px;
+      grid-template-columns: 28px minmax(0, 1fr) 96px 56px;
+      gap: 10px;
       align-items: center;
       font-family: var(--font-mono);
       font-size: 12px;
@@ -552,15 +646,17 @@
       transition: background-color 200ms var(--ease);
     }
     .lane-fill.done { background: var(--sage); }
+    .lane-fill.slow { background: var(--amber); }
     .lane-bytes { color: var(--ink-2); text-align: end; }
     .lane-state { color: var(--ink-3); text-align: end; }
     .lane-state.active { color: var(--accent); }
     .lane-state.done { color: var(--sage); }
+    .lane-state.slow { color: var(--amber); }
     .lane-more {
       font-family: var(--font-mono);
       font-size: 12px;
       color: var(--ink-3);
-      padding-top: 4px;
+      padding-top: 2px;
     }
 
     .ins-controls {
@@ -568,24 +664,16 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       padding-top: 12px;
       border-top: 1px solid var(--line);
     }
-    .seg-group {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .seg-label {
-      font-size: 12px;
-      color: var(--ink-3);
-      margin-inline-end: 6px;
-    }
+    .seg-group { display: inline-flex; align-items: center; gap: 3px; }
+    .seg-label { font-size: 12px; color: var(--ink-3); margin-inline-end: 6px; }
     .seg-btn {
       height: 28px;
-      min-width: 34px;
-      padding: 0 8px;
+      min-width: 30px;
+      padding: 0 7px;
       border-radius: 6px;
       font-family: var(--font-mono);
       font-size: 12px;
@@ -600,11 +688,7 @@
       background: var(--raised);
       border-color: var(--line-strong);
     }
-    .ctrl-group {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-    }
+    .ctrl-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .ins-btn {
       display: inline-flex;
       align-items: center;
@@ -616,10 +700,16 @@
       background: var(--raised);
       font-size: 12px;
       color: var(--ink);
-      transition: background-color 140ms var(--ease);
+      transition: background-color 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
+      white-space: nowrap;
     }
     .ins-btn:hover { background: var(--raised-hover); }
+    .ins-btn.warn-active {
+      border-color: rgba(217, 155, 67, 0.55);
+      color: var(--amber);
+    }
     .ins-caption {
+      position: relative;
       margin-top: 12px;
       display: flex;
       align-items: center;
@@ -635,7 +725,7 @@
     }
     .ins-caption a:hover { color: var(--ink); }
 
-    /* Architectural Spec Rail (replaces 4-card hero-metric template) */
+    /* Spec Rail */
     .spec-rail {
       border-top: 1px solid var(--line);
       border-bottom: 1px solid var(--line);
@@ -659,20 +749,11 @@
       margin-bottom: 6px;
     }
     .spec-val.sage { color: var(--sage); }
-    .spec-label {
-      font-size: 13px;
-      color: var(--ink-3);
-    }
+    .spec-label { font-size: 13px; color: var(--ink-3); }
 
-    /* Section rhythm */
-    .band {
-      padding: 96px 0;
-      border-bottom: 1px solid var(--line);
-    }
-    .band-head {
-      max-width: 640px;
-      margin-bottom: 48px;
-    }
+    /* Section bands */
+    .band { padding: 96px 0; border-bottom: 1px solid var(--line); }
+    .band-head { max-width: 640px; margin-bottom: 48px; }
     .band-head h2 {
       font-size: clamp(1.75rem, 3vw, 2.5rem);
       font-weight: 500;
@@ -681,17 +762,10 @@
       color: var(--ink);
       margin-bottom: 12px;
     }
-    html[dir="rtl"] .band-head h2 {
-      letter-spacing: 0;
-      line-height: 1.24;
-    }
-    .band-head p {
-      font-size: 16px;
-      color: var(--ink-2);
-      max-width: 56ch;
-    }
+    html[dir="rtl"] .band-head h2 { letter-spacing: 0; line-height: 1.24; }
+    .band-head p { font-size: 16px; color: var(--ink-2); max-width: 56ch; }
 
-    /* Architecture Matrix (hairline grid, zero card wall) */
+    /* Architecture Matrix */
     .arch-top {
       display: grid;
       grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
@@ -703,6 +777,8 @@
       border-inline-end: 1px solid var(--line);
     }
     .arch-cell:last-child { border-inline-end: 0; }
+    .arch-top .arch-cell:first-child { padding-inline-start: 0; }
+    .arch-top .arch-cell:last-child { padding-inline-end: 0; }
     .arch-cell h3 {
       display: flex;
       align-items: center;
@@ -713,14 +789,8 @@
       margin-bottom: 10px;
     }
     .arch-cell h3 .ico { color: var(--ink-3); }
-    .arch-cell p {
-      font-size: 14px;
-      line-height: 1.65;
-      color: var(--ink-2);
-      max-width: 52ch;
-    }
+    .arch-cell p { font-size: 14px; line-height: 1.65; color: var(--ink-2); max-width: 52ch; }
 
-    /* Inline mini mechanic diagram inside first arch cell */
     .steal-diagram {
       margin-top: 24px;
       padding-top: 20px;
@@ -745,34 +815,13 @@
       gap: 2px;
       height: 8px;
     }
-    .steal-segments span {
-      display: block;
-      height: 100%;
-      border-radius: 2px;
-      background: var(--raised);
-    }
+    .steal-segments span { display: block; height: 100%; border-radius: 2px; background: var(--raised); }
     .steal-segments span.s-done { background: var(--sage); }
     .steal-segments span.s-act { background: var(--accent); }
     .steal-segments span.s-steal { background: rgba(77, 142, 247, 0.45); }
-    .steal-legend {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
-      margin-top: 4px;
-      font-size: 12px;
-      color: var(--ink-3);
-    }
-    .steal-legend span {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .swatch {
-      width: 8px;
-      height: 8px;
-      border-radius: 2px;
-      background: var(--accent);
-    }
+    .steal-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--ink-3); }
+    .steal-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 8px; height: 8px; border-radius: 2px; background: var(--accent); }
     .swatch.sage { background: var(--sage); }
     .swatch.soft { background: rgba(77, 142, 247, 0.45); }
 
@@ -784,22 +833,117 @@
     .arch-bottom .arch-cell { padding: 28px 32px; }
     .arch-bottom .arch-cell:first-child { padding-inline-start: 0; }
     .arch-bottom .arch-cell:last-child { padding-inline-end: 0; }
-    .arch-top .arch-cell:first-child { padding-inline-start: 0; }
-    .arch-top .arch-cell:last-child { padding-inline-end: 0; }
 
-    /* Media specs strip (replaces dense text dump) */
-    .protocol-row {
-      margin-top: 28px;
+    /* Interactive Pure-Rust Media Pipeline (Upgrade 2) */
+    .pipeline-box {
+      margin-top: 40px;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: inset 0 1px 0 rgba(234, 236, 239, 0.05);
+    }
+    .pipe-head {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px 24px;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    .pipe-title {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+    .pipe-sub {
       font-size: 13px;
       color: var(--ink-3);
+      margin-top: 2px;
     }
-    .protocol-row .mono { color: var(--ink-2); font-size: 12px; }
+    .pipe-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      background: var(--bg-deep);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 3px;
+    }
+    .pipe-tab {
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 5px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--ink-3);
+      transition: color 140ms var(--ease), background-color 140ms var(--ease);
+      white-space: nowrap;
+    }
+    .pipe-tab:hover { color: var(--ink-2); }
+    .pipe-tab[aria-selected="true"] {
+      color: var(--ink);
+      background: var(--raised);
+    }
+    .pipe-flow {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      padding: 28px 0 24px;
+    }
+    .pipe-step {
+      position: relative;
+      padding: 16px;
+      background: var(--bg-deep);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      transition: border-color 200ms var(--ease), opacity 220ms var(--ease), transform 220ms var(--ease);
+    }
+    .pipe-step.rust { border-color: rgba(82, 183, 136, 0.35); }
+    .pipe-step.active-step { border-color: rgba(77, 142, 247, 0.35); }
+    .pipe-step-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-3);
+      margin-bottom: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+    .pipe-badge {
+      font-size: 11px;
+      color: var(--sage);
+      font-weight: 500;
+    }
+    .pipe-step strong {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+    .pipe-step span {
+      display: block;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--ink-2);
+    }
+    .pipe-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      font-size: 13px;
+    }
+    .pipe-compare-bb { color: var(--sage); font-weight: 500; }
+    .pipe-compare-typ { color: var(--ink-3); }
 
-    /* Proof & Captures switcher */
+    /* Proof & Real Screenshots Switcher + Callouts + Lightbox (Upgrade 3) */
     .proof-top {
       display: flex;
       flex-wrap: wrap;
@@ -809,6 +953,12 @@
       margin-bottom: 32px;
     }
     .proof-top .band-head { margin-bottom: 0; }
+    .proof-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+    }
     .tabs {
       display: flex;
       flex-wrap: wrap;
@@ -843,16 +993,74 @@
       box-shadow: inset 0 1px 0 rgba(234, 236, 239, 0.06);
     }
     .proof-frame {
+      position: relative;
       background: var(--bg-deep);
       border-radius: 8px;
       overflow: hidden;
       border: 1px solid var(--line);
+      cursor: zoom-in;
     }
-    .proof-frame img {
-      width: 100%;
-      height: auto;
-      display: block;
+    .proof-frame img { width: 100%; height: auto; display: block; }
+    .proof-frame-actions {
+      position: absolute;
+      top: 12px;
+      inset-inline-end: 12px;
+      display: flex;
+      gap: 8px;
+      z-index: 4;
     }
+    .proof-chip-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 6px;
+      background: rgba(14, 15, 17, 0.9);
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 500;
+      transition: background-color 140ms var(--ease), border-color 140ms var(--ease);
+    }
+    .proof-chip-btn:hover { background: var(--raised); }
+
+    /* Minimal numbered callout rings on ram-clean.webp (zero text box obscuring pixels) */
+    .callout-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      transition: opacity 180ms var(--ease);
+    }
+    .callout-layer.hidden { opacity: 0; }
+    .pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #0e0f11;
+      border: 2px solid var(--accent);
+      color: #eaecef;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      cursor: pointer;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+      transition: transform 160ms var(--ease), border-color 160ms var(--ease), background-color 160ms var(--ease);
+    }
+    .pin.sage { border-color: var(--sage); }
+    .pin:hover, .pin.active {
+      transform: translate(-50%, -50%) scale(1.18);
+      background: var(--accent);
+      color: #0e0f11;
+    }
+    .pin.sage:hover, .pin.sage.active { background: var(--sage); color: #0e0f11; }
+
     .proof-bar {
       display: flex;
       flex-wrap: wrap;
@@ -861,11 +1069,7 @@
       gap: 12px;
       padding: 14px 4px 4px;
     }
-    .proof-bar p {
-      font-size: 13px;
-      color: var(--ink-2);
-      max-width: 72ch;
-    }
+    .proof-bar p { font-size: 13px; color: var(--ink-2); max-width: 72ch; }
     .proof-metrics {
       font-family: var(--font-mono);
       font-size: 12px;
@@ -873,19 +1077,122 @@
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
+    .pin-legend {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      padding: 12px 4px 4px;
+      margin-top: 10px;
+      border-top: 1px solid var(--line);
+    }
+    .pin-legend.hidden { display: none; }
+    .pin-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      text-align: start;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      transition: background-color 140ms var(--ease), border-color 140ms var(--ease);
+    }
+    .pin-item:hover, .pin-item.active {
+      background: var(--raised);
+      border-color: var(--line-strong);
+    }
+    .pin-num {
+      flex: 0 0 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+    .pin-num.sage { border-color: var(--sage); }
+    .pin-text strong { display: block; font-size: 12.5px; font-weight: 500; color: var(--ink); }
+    .pin-text span { display: block; font-size: 12px; color: var(--ink-3); }
 
-    /* Setup Video split (zero watermark, zero Error 153) */
+    /* Fullscreen Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: none;
+      flex-direction: column;
+      background: rgba(11, 12, 14, 0.96);
+      padding: 20px 24px;
+    }
+    .lightbox.open { display: flex; }
+    .lb-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .lb-title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 14px;
+      color: var(--ink);
+      min-width: 0;
+    }
+    .lb-count {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-3);
+      font-variant-numeric: tabular-nums;
+    }
+    .lb-actions { display: flex; gap: 8px; }
+    .lb-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--line-strong);
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 140ms var(--ease);
+    }
+    .lb-btn:hover { background: var(--raised); }
+    .lb-stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lb-stage img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      border-radius: 8px;
+      border: 1px solid var(--line-strong);
+    }
+    .lb-cap {
+      margin-top: 14px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+
+    /* Setup Video split */
     .setup-grid {
       display: grid;
       grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
       gap: 56px;
       align-items: center;
     }
-    .setup-steps {
-      list-style: none;
-      margin-top: 28px;
-      border-top: 1px solid var(--line);
-    }
+    .setup-steps { list-style: none; margin-top: 28px; border-top: 1px solid var(--line); }
     .setup-steps li {
       display: grid;
       grid-template-columns: 32px 1fr;
@@ -902,12 +1209,7 @@
       font-variant-numeric: tabular-nums;
       padding-top: 2px;
     }
-    .setup-steps strong {
-      display: block;
-      font-weight: 500;
-      color: var(--ink);
-      margin-bottom: 2px;
-    }
+    .setup-steps strong { display: block; font-weight: 500; color: var(--ink); margin-bottom: 2px; }
     .setup-ext-link {
       display: inline-flex;
       align-items: center;
@@ -952,12 +1254,7 @@
       color: var(--ink-3);
       font-variant-numeric: tabular-nums;
     }
-    .vf-center {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 16px;
-    }
+    .vf-center { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
     .play-disc {
       width: 52px;
       height: 52px;
@@ -967,19 +1264,11 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: transform 160ms var(--ease), opacity 160ms var(--ease);
+      transition: transform 160ms var(--ease);
     }
     .video-facade:hover .play-disc { transform: scale(1.04); }
-    .vf-title {
-      font-size: 20px;
-      font-weight: 500;
-      color: var(--ink);
-      letter-spacing: -0.02em;
-    }
-    .vf-sub {
-      font-size: 13px;
-      color: var(--ink-2);
-    }
+    .vf-title { font-size: 20px; font-weight: 500; color: var(--ink); letter-spacing: -0.02em; }
+    .vf-sub { font-size: 13px; color: var(--ink-2); }
     .vf-browsers {
       display: flex;
       flex-wrap: wrap;
@@ -990,26 +1279,15 @@
       padding-top: 14px;
       width: 100%;
     }
-    .video-shell iframe {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      border: 0;
-    }
+    .video-shell iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 
-    /* Comparison table: hairline editorial sheet */
+    /* Comparison matrix */
     .table-scroll {
       overflow-x: auto;
       border-top: 1px solid var(--line-strong);
       border-bottom: 1px solid var(--line);
     }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      min-width: 620px;
-      font-size: 14px;
-    }
+    table { width: 100%; border-collapse: collapse; min-width: 620px; font-size: 14px; }
     th, td {
       padding: 16px 20px;
       text-align: start;
@@ -1019,17 +1297,8 @@
     th:first-child, td:first-child { padding-inline-start: 0; }
     th:last-child, td:last-child { padding-inline-end: 0; }
     tr:last-child td { border-bottom: 0; }
-    th {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--ink-3);
-      padding-top: 14px;
-      padding-bottom: 14px;
-    }
-    th.col-bb, td.col-bb {
-      background: var(--surface);
-      padding-inline: 20px;
-    }
+    th { font-size: 13px; font-weight: 500; color: var(--ink-3); padding-block: 14px; }
+    th.col-bb, td.col-bb { background: var(--surface); padding-inline: 20px; }
     th.col-bb { color: var(--ink); }
     td.col-label { color: var(--ink); font-weight: 500; width: 26%; }
     td.col-bb { color: var(--ink); font-variant-numeric: tabular-nums; width: 28%; }
@@ -1044,7 +1313,7 @@
       vertical-align: middle;
     }
 
-    /* Verification + FAQ split */
+    /* Verification & FAQ */
     .faq-grid {
       display: grid;
       grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
@@ -1081,17 +1350,8 @@
       word-break: break-all;
       margin-bottom: 12px;
     }
-    .verify-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 16px;
-      font-size: 13px;
-      color: var(--ink-2);
-    }
-    .verify-links a {
-      border-bottom: 1px solid var(--line-strong);
-      transition: color 140ms var(--ease);
-    }
+    .verify-links { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--ink-2); }
+    .verify-links a { border-bottom: 1px solid var(--line-strong); transition: color 140ms var(--ease); }
     .verify-links a:hover { color: var(--ink); }
 
     .faq-list { border-top: 1px solid var(--line); }
@@ -1109,17 +1369,9 @@
       cursor: pointer;
     }
     .faq-item summary::-webkit-details-marker { display: none; }
-    .faq-item summary .ico {
-      color: var(--ink-3);
-      transition: transform 200ms var(--ease);
-    }
+    .faq-item summary .ico { color: var(--ink-3); transition: transform 200ms var(--ease); }
     .faq-item[open] summary .ico { transform: rotate(45deg); }
-    .faq-item p {
-      padding: 0 0 20px;
-      font-size: 14px;
-      color: var(--ink-2);
-      max-width: 60ch;
-    }
+    .faq-item p { padding: 0 0 20px; font-size: 14px; color: var(--ink-2); max-width: 60ch; }
 
     /* Closing CTA */
     .closing {
@@ -1138,17 +1390,10 @@
       margin-bottom: 6px;
     }
     html[dir="rtl"] .closing h2 { letter-spacing: 0; }
-    .closing p {
-      font-size: 14px;
-      color: var(--ink-3);
-    }
-    .closing-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
+    .closing p { font-size: 14px; color: var(--ink-3); }
+    .closing-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 
-    /* Signature static segment divider rail above footer */
+    /* Static segment divider motif */
     .segment-divider {
       display: grid;
       grid-template-columns: 22fr 8fr 30fr 14fr 26fr;
@@ -1161,34 +1406,17 @@
     .segment-divider span.sage { background: var(--sage); }
 
     /* Footer */
-    footer {
-      padding: 48px 0 56px;
-      font-size: 13px;
-      color: var(--ink-3);
-    }
+    footer { padding: 48px 0 56px; font-size: 13px; color: var(--ink-3); }
     .footer-grid {
       display: grid;
       grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
       gap: 40px;
       margin-bottom: 40px;
     }
-    .footer-brand p {
-      margin-top: 12px;
-      max-width: 34ch;
-      color: var(--ink-3);
-      font-size: 13px;
-    }
-    .footer-col h4 {
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--ink);
-      margin-bottom: 12px;
-    }
+    .footer-brand p { margin-top: 12px; max-width: 34ch; color: var(--ink-3); font-size: 13px; }
+    .footer-col h4 { font-size: 13px; font-weight: 500; color: var(--ink); margin-bottom: 12px; }
     .footer-col ul { list-style: none; display: grid; gap: 8px; }
-    .footer-col a {
-      color: var(--ink-3);
-      transition: color 140ms var(--ease);
-    }
+    .footer-col a { color: var(--ink-3); transition: color 140ms var(--ease); }
     .footer-col a:hover { color: var(--ink); }
     .footer-bottom {
       padding-top: 24px;
@@ -1204,37 +1432,25 @@
 
     /* Responsive */
     @media (max-width: 1024px) {
-      .hero {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 36px;
-        padding: 40px 0 48px;
-      }
+      .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 40px 0 48px; }
       .hero-copy { max-width: 100%; }
+      .inspector-wrap { margin: 0; padding: 12px 0 0; }
+      .ruler-bg { display: none; }
       .arch-top { grid-template-columns: minmax(0, 1fr); }
-      .arch-top .arch-cell {
-        border-inline-end: 0;
-        padding-inline: 0;
-        border-bottom: 1px solid var(--line);
-      }
+      .arch-top .arch-cell { border-inline-end: 0; padding-inline: 0; border-bottom: 1px solid var(--line); }
       .arch-top .arch-cell:last-child { border-bottom: 0; }
       .arch-bottom { grid-template-columns: minmax(0, 1fr); }
-      .arch-bottom .arch-cell {
-        border-inline-end: 0;
-        padding-inline: 0;
-        border-bottom: 1px solid var(--line);
-      }
+      .arch-bottom .arch-cell { border-inline-end: 0; padding-inline: 0; border-bottom: 1px solid var(--line); }
       .arch-bottom .arch-cell:last-child { border-bottom: 0; }
+      .pipe-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .pin-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .setup-grid, .faq-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; }
     }
     @media (max-width: 820px) {
       .nav-center { display: none; }
       .menu-btn { display: inline-flex; }
       .spec-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .spec-item {
-        padding: 20px 16px;
-        border-inline-end: 0;
-        border-bottom: 1px solid var(--line);
-      }
+      .spec-item { padding: 20px 16px; border-inline-end: 0; border-bottom: 1px solid var(--line); }
       .spec-item:nth-child(odd) { padding-inline-start: 0; border-inline-end: 1px solid var(--line); }
       .spec-item:nth-child(even) { padding-inline-end: 0; }
       .spec-item:nth-last-child(-n+2) { border-bottom: 0; }
@@ -1248,10 +1464,16 @@
       .hero-actions { flex-direction: column; align-items: stretch; }
       .btn { width: 100%; }
       .band { padding: 64px 0; }
+      .pipeline-box { padding: 16px; }
+      .pipe-flow { grid-template-columns: minmax(0, 1fr); }
+      .pin-legend { grid-template-columns: minmax(0, 1fr); }
+      .pin { width: 20px; height: 20px; font-size: 10px; }
       .lane-row { grid-template-columns: 26px minmax(0, 1fr) 74px 44px; gap: 8px; font-size: 11px; }
       .ins-file { flex-direction: column; gap: 4px; }
       .ins-caption { flex-direction: column; align-items: flex-start; gap: 4px; }
       .proof-stage { padding: 8px; border-radius: 12px; }
+      .proof-frame-actions { top: 8px; inset-inline-end: 8px; }
+      .proof-chip-btn { height: 26px; padding: 0 8px; font-size: 11px; }
       .footer-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
       .closing-actions { width: 100%; flex-direction: column; }
     }
@@ -1266,11 +1488,11 @@
       </a>
 
       <nav class="nav-center" aria-label="Primary">
-        <a href="#architecture" data-i18n="nav_arch">Architecture</a>
-        <a href="#proof" data-i18n="nav_proof">Proof</a>
-        <a href="#setup" data-i18n="nav_setup">Extension</a>
-        <a href="#compare" data-i18n="nav_compare">Compare</a>
-        <a href="#faq" data-i18n="nav_faq">Verification</a>
+        <a href="#architecture" data-spy="architecture" data-i18n="nav_arch">Architecture</a>
+        <a href="#proof" data-spy="proof" data-i18n="nav_proof">Proof</a>
+        <a href="#setup" data-spy="setup" data-i18n="nav_setup">Extension</a>
+        <a href="#compare" data-spy="compare" data-i18n="nav_compare">Compare</a>
+        <a href="#faq" data-spy="faq" data-i18n="nav_faq">Verification</a>
         <a href="https://github.com/qendral/barqbeam-releases">GitHub</a>
       </nav>
 
@@ -1282,6 +1504,16 @@
         </button>
       </div>
     </div>
+
+    <!-- Signature 2px 5-segment reading progress rail -->
+    <div class="read-rail" aria-hidden="true">
+      <div class="rr-cell"><div class="rr-fill" id="rr0"></div></div>
+      <div class="rr-cell"><div class="rr-fill" id="rr1"></div></div>
+      <div class="rr-cell"><div class="rr-fill" id="rr2"></div></div>
+      <div class="rr-cell"><div class="rr-fill" id="rr3"></div></div>
+      <div class="rr-cell"><div class="rr-fill" id="rr4"></div></div>
+    </div>
+
     <div class="mobile-drawer" id="mobileDrawer">
       <a href="#architecture" data-i18n="nav_arch">Architecture</a>
       <a href="#proof" data-i18n="nav_proof">Proof</a>
@@ -1293,7 +1525,7 @@
   </header>
 
   <main id="top">
-    <!-- Hero: Asymmetric split with interactive Byte-Range Engine preview -->
+    <!-- Hero -->
     <section class="container hero">
       <div class="hero-copy reveal">
         <a class="release-link" href="https://github.com/qendral/barqbeam-releases/releases/tag/v1.2.0">
@@ -1321,17 +1553,28 @@
           No ads, no trial, no admin rights. Ships in English and Arabic.
         </p>
 
-        <div class="cli-row" dir="ltr">
-          <code class="cli-code">
-            <span><span class="cli-prompt">$</span>scoop bucket add qendral https://github.com/qendral/scoop-bucket</span>
-            <span><span class="cli-prompt">$</span>scoop install barqbeam</span>
-          </code>
-          <button class="keycap-btn" id="copyScoop" type="button" data-i18n="copy">Copy</button>
+        <!-- Install & Verify Switcher -->
+        <div class="cli-box" dir="ltr">
+          <div class="cli-tabs">
+            <div class="cli-tab-list" role="tablist" aria-label="Install and verify options">
+              <button class="cli-tab" type="button" role="tab" aria-selected="true" data-cli="scoop">Scoop</button>
+              <button class="cli-tab" type="button" role="tab" aria-selected="false" data-cli="hash">SHA-256</button>
+              <button class="cli-tab" type="button" role="tab" aria-selected="false" data-cli="direct">Direct</button>
+            </div>
+            <button class="keycap-btn" id="copyCli" type="button" data-i18n="copy">Copy</button>
+          </div>
+          <div class="cli-body">
+            <code class="cli-code" id="cliCode">
+              <span><span class="cli-prompt">$</span>scoop bucket add qendral https://github.com/qendral/scoop-bucket</span>
+              <span><span class="cli-prompt">$</span>scoop install barqbeam</span>
+            </code>
+          </div>
         </div>
       </div>
 
-      <!-- Signature Moment: Live interactive simulation of the Win32 Byte-Range engine -->
+      <!-- Signature Interactive Moment with subtle crosshair ruler behind it -->
       <div class="inspector-wrap reveal d1">
+        <div class="ruler-bg" aria-hidden="true"></div>
         <div class="inspector" dir="ltr" aria-label="Interactive BarqBeam transfer engine preview">
           <div class="ins-chrome">
             <div class="ins-title">
@@ -1353,6 +1596,8 @@
             <span id="insRam">Win32 window · <strong>~7.0 MB RAM</strong></span>
           </div>
 
+          <div class="ins-event" id="insEvent"></div>
+
           <div class="lane-list" id="laneList"></div>
 
           <div class="ins-controls">
@@ -1364,6 +1609,10 @@
               <button class="seg-btn" type="button" data-seg="32" aria-pressed="false">32</button>
             </div>
             <div class="ctrl-group">
+              <button class="ins-btn" id="insStall" type="button">
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+                <span id="insStallText" data-i18n="ins_stall">Slow lane</span>
+              </button>
               <button class="ins-btn" id="insToggle" type="button" aria-label="Pause simulation">
                 <svg class="ico" id="insToggleIcon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3" height="14" rx="1"/><rect x="14" y="5" width="3" height="14" rx="1"/></svg>
                 <span id="insToggleText" data-i18n="ins_pause">Pause</span>
@@ -1375,13 +1624,13 @@
           </div>
         </div>
         <div class="ins-caption">
-          <span data-i18n="ins_note">Interactive byte-range simulation</span>
+          <span data-i18n="ins_note">Interactive byte-range simulation · try Slow lane</span>
           <a href="#proof" data-i18n="ins_jump">See real Task Manager capture</a>
         </div>
       </div>
     </section>
 
-    <!-- Spec Rail (hairline ledger, zero boxed metric cards) -->
+    <!-- Spec Rail -->
     <div class="container">
       <div class="spec-rail reveal d2">
         <div class="spec-item">
@@ -1403,9 +1652,9 @@
       </div>
     </div>
 
-    <!-- Architecture: Hairline Swiss matrix -->
+    <!-- Architecture + Interactive Pure-Rust Pipeline -->
     <section id="architecture" class="band">
-      <div class="container">
+      <div class="container sr">
         <div class="band-head">
           <h2 data-i18n="arch_h">Engineered natively in Rust</h2>
           <p data-i18n="arch_sub">No bundled Python runtime, no FFmpeg executable, and no Electron browser sitting in memory during downloads.</p>
@@ -1472,25 +1721,38 @@
           </div>
         </div>
 
-        <div class="protocol-row" dir="ltr">
-          <span data-i18n="proto_lbl">Built-in formats</span>
-          <span class="mono">HTTP/HTTPS Range</span>
-          <span class="mono">MP4 · WebM/EBML · TS</span>
-          <span class="mono">YouTube SABR</span>
-          <span class="mono">HLS AES-128</span>
-          <span class="mono">DASH</span>
-          <span class="mono">SRT / VTT</span>
+        <!-- Interactive Pure-Rust Media Pipeline (Upgrade 2) -->
+        <div class="pipeline-box">
+          <div class="pipe-head">
+            <div>
+              <div class="pipe-title" data-i18n="pipe_title">Pure-Rust media pipeline</div>
+              <div class="pipe-sub" data-i18n="pipe_sub">Select a source type to trace every stage inside the 5.5 MB executable</div>
+            </div>
+            <div class="pipe-tabs" role="tablist" aria-label="Media pipeline source">
+              <button class="pipe-tab" type="button" role="tab" aria-selected="true" data-pipe="yt">YouTube 4K</button>
+              <button class="pipe-tab" type="button" role="tab" aria-selected="false" data-pipe="hls">HLS (AES-128)</button>
+              <button class="pipe-tab" type="button" role="tab" aria-selected="false" data-pipe="dash">DASH</button>
+              <button class="pipe-tab" type="button" role="tab" aria-selected="false" data-pipe="host">MediaFire / GoFile</button>
+            </div>
+          </div>
+
+          <div class="pipe-flow" id="pipeFlow"></div>
+
+          <div class="pipe-foot">
+            <span class="pipe-compare-bb" data-i18n="pipe_bb">BarqBeam: 0 external binaries required</span>
+            <span class="pipe-compare-typ" data-i18n="pipe_typ">Typical setup: external yt-dlp + Python + FFmpeg executables</span>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Proof & Real Screenshots Switcher -->
+    <!-- Proof & Real Screenshots Switcher + Callouts + Lightbox (Upgrade 3) -->
     <section id="proof" class="band">
-      <div class="container">
+      <div class="container sr">
         <div class="proof-top">
           <div class="band-head">
             <h2 data-i18n="proof_h">Measured on Windows</h2>
-            <p data-i18n="proof_sub">Unedited captures taken directly from Windows Task Manager, YouTube, and the desktop shell.</p>
+            <p data-i18n="proof_sub">Unedited captures taken directly from Windows Task Manager, YouTube, and the desktop shell. Click any capture to inspect full size.</p>
           </div>
 
           <div class="tabs" role="tablist" aria-label="Application screenshots">
@@ -1502,20 +1764,68 @@
         </div>
 
         <figure class="proof-stage">
-          <div class="proof-frame">
+          <div class="proof-frame" id="proofFrame">
             <img id="proofImg" src="assets/ram-clean.webp" alt="Windows Task Manager showing BarqBeam using 7.0 MB RAM during an active 5-part download at 3.58 MB/s with zero WebView2 processes" width="1920" height="910" loading="lazy" />
+
+            <!-- Numbered callout rings mapped precisely to ram-clean.webp -->
+            <div class="callout-layer" id="calloutLayer" dir="ltr">
+              <button class="pin sage" type="button" data-pin="0" style="left:48.2%;top:31.4%" aria-label="Callout 1: 7.0 MB RAM">1</button>
+              <button class="pin" type="button" data-pin="1" style="left:21.5%;top:30.8%" aria-label="Callout 2: Zero WebView2 child processes">2</button>
+              <button class="pin" type="button" data-pin="2" style="left:87.2%;top:38.2%" aria-label="Callout 3: 3.58 MB/s active speed">3</button>
+              <button class="pin sage" type="button" data-pin="3" style="left:70.0%;top:78.2%" aria-label="Callout 4: Range part 5 complete">4</button>
+            </div>
+
+            <div class="proof-frame-actions">
+              <button class="proof-chip-btn" id="togglePinsBtn" type="button" data-i18n="pins_hide">Hide pins</button>
+              <button class="proof-chip-btn" id="expandShotBtn" type="button">
+                <svg class="ico" viewBox="0 0 24 24" style="width:14px;height:14px" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                <span data-i18n="expand">Expand</span>
+              </button>
+            </div>
           </div>
+
           <figcaption class="proof-bar">
             <p id="proofCap" data-i18n="cap_ram">7.0 MB total RAM in Task Manager during an active 5-part download at 3.58 MB/s with zero WebView2 processes running.</p>
             <span class="proof-metrics" id="proofMeta" dir="ltr">7.0 MB RAM · 1.4% CPU · 5 parts</span>
           </figcaption>
+
+          <div class="pin-legend" id="pinLegend">
+            <button class="pin-item" type="button" data-pin="0">
+              <span class="pin-num sage">1</span>
+              <span class="pin-text">
+                <strong data-i18n="p1_t">7.0 MB RAM</strong>
+                <span data-i18n="p1_s">Measured on BarqBeam row</span>
+              </span>
+            </button>
+            <button class="pin-item" type="button" data-pin="1">
+              <span class="pin-num">2</span>
+              <span class="pin-text">
+                <strong data-i18n="p2_t">0 WebView2 processes</strong>
+                <span data-i18n="p2_s">Only native Win32 popup active</span>
+              </span>
+            </button>
+            <button class="pin-item" type="button" data-pin="2">
+              <span class="pin-num">3</span>
+              <span class="pin-text">
+                <strong data-i18n="p3_t">3.58 MB/s transfer</strong>
+                <span data-i18n="p3_s">39.91 / 105.34 MB in progress</span>
+              </span>
+            </button>
+            <button class="pin-item" type="button" data-pin="3">
+              <span class="pin-num sage">4</span>
+              <span class="pin-text">
+                <strong data-i18n="p4_t">5-part parallel split</strong>
+                <span data-i18n="p4_s">Lane #5 written and complete</span>
+              </span>
+            </button>
+          </div>
         </figure>
       </div>
     </section>
 
-    <!-- 55-second extension walkthrough (clean click-to-play facade, zero Error 153) -->
+    <!-- 55-second extension walkthrough -->
     <section id="setup" class="band">
-      <div class="container setup-grid">
+      <div class="container setup-grid sr">
         <div>
           <div class="band-head" style="margin-bottom:0">
             <h2 data-i18n="vid_h">55-second extension setup</h2>
@@ -1580,7 +1890,7 @@
 
     <!-- Comparison Matrix -->
     <section id="compare" class="band">
-      <div class="container">
+      <div class="container sr">
         <div class="band-head">
           <h2 data-i18n="cmp_h">How BarqBeam compares</h2>
           <p data-i18n="cmp_sub">Direct comparison with IDM and common Electron-based download managers.</p>
@@ -1647,7 +1957,7 @@
 
     <!-- Verification & FAQ -->
     <section id="faq" class="band">
-      <div class="container faq-grid">
+      <div class="container faq-grid sr">
         <div>
           <div class="band-head" style="margin-bottom:0">
             <h2 data-i18n="faq_h">Verification and FAQ</h2>
@@ -1705,7 +2015,7 @@
     </section>
 
     <!-- Closing CTA -->
-    <section class="container closing">
+    <section class="container closing sr">
       <div>
         <h2 data-i18n="close_h">Try BarqBeam on Windows 10 or 11</h2>
         <p data-i18n="close_p">Free under the MIT license. 5.5 MB installer, no account required.</p>
@@ -1713,7 +2023,7 @@
       <div class="closing-actions">
         <a class="btn btn-primary" href="https://github.com/qendral/barqbeam-releases/releases/download/v1.2.0/BarqBeam_1.2.0_x64-setup.exe">
           <span data-i18n="cta_dl">Download for Windows</span>
-          <span class="btn-meta">5.5 MB</span>
+          <span class="btn-meta" dir="ltr">5.5 MB</span>
         </a>
         <a class="btn btn-secondary" href="https://github.com/qendral/barqbeam-releases/releases/latest" data-i18n="close_rel">All releases</a>
       </div>
@@ -1767,8 +2077,36 @@
     </div>
   </footer>
 
+  <!-- Fullscreen Screenshot Lightbox -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Full-size screenshot viewer">
+    <div class="lb-top">
+      <div class="lb-title">
+        <span id="lbTitle">Task Manager</span>
+        <span class="lb-count" id="lbCount">1 / 4</span>
+      </div>
+      <div class="lb-actions">
+        <button class="lb-btn" id="lbPrev" type="button" aria-label="Previous screenshot">
+          <svg class="ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button class="lb-btn" id="lbNext" type="button" aria-label="Next screenshot">
+          <svg class="ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button class="lb-btn" id="lbClose" type="button" aria-label="Close viewer">
+          <svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="lb-stage">
+      <img id="lbImg" src="" alt="" />
+    </div>
+    <p class="lb-cap" id="lbCap"></p>
+  </div>
+
   <script>
-    /* 1. i18n dictionary (EN captured from initial DOM) */
+    /* Reveal activation (safe fallback if JS blocked) */
+    document.documentElement.classList.add("js-sr");
+
+    /* 1. i18n */
     const ar = {
       nav_arch: "البنية",
       nav_proof: "الإثبات",
@@ -1785,23 +2123,25 @@
       copy: "نسخ",
       copied: "تم النسخ",
       ins_lanes: "الأجزاء",
+      ins_stall: "إبطاء جزء",
+      ins_stall_on: "تم الإبطاء",
       ins_pause: "إيقاف",
       ins_resume: "استكمال",
-      ins_note: "محاكاة تفاعلية لتقسيم النطاقات",
+      ins_note: "محاكاة تفاعلية لتقسيم النطاقات · جرّب إبطاء جزء",
       ins_jump: "شاهد لقطة مدير المهام الحقيقية",
       st_size: "مثبّت للمستخدم الحالي",
       st_ram: "رامات مقاسة أثناء التحميل",
       st_seg_val: "1 إلى 32",
       st_seg: "أجزاء Range متوازية",
       st_deps: "حزم FFmpeg أو yt-dlp خارجية",
-      diag_split: "تقسيم",
-      diag_done: "مكتوب على القرص",
-      diag_act: "جزء نشط",
-      diag_steal: "باقي مسحوب (Work-Steal)",
       arch_h: "مبني محلياً بالكامل بلغة Rust",
       arch_sub: "لا بيئة Python مرفقة، ولا ملف FFmpeg، ولا متصفح Electron يقيم في الذاكرة أثناء التنزيل.",
       f1_t: "محرك تحميل تكيّفي متعدد الأجزاء",
       f1_p: "يقسّم الملفات عبر 1 إلى 32 اتصال HTTP Range. الأجزاء التي تنتهي تسحب الباقي من الاتصالات الأبطأ وتكتب مباشرة على القرص دون وقفة دمج.",
+      diag_split: "تقسيم",
+      diag_done: "مكتوب على القرص",
+      diag_act: "جزء نشط",
+      diag_steal: "باقي مسحوب",
       f3_t: "التحويل إلى نافذة Win32 أصلية",
       f3_p: "إغلاق النافذة الرئيسية يفرّغ WebView2 بالكامل وينقل التحميل إلى نافذة Win32 أصلية (~7.0 MB رام). التصغير يجمّد المحرك عبر TrySuspend().",
       f2_t: "مدمجات وسائط بـ Rust خالص",
@@ -1810,17 +2150,31 @@
       f4_p: "تلتقط البث التكيّفي وShorts وقوائم التشغيل والروابط المحددة على Chrome وEdge وBrave وFirefox مع قائمة جودات على المشغّل.",
       f6_t: "استخراج الروابط والتحقق",
       f6_p: "استخراج مباشر من MediaFire وPixeldrain وGoFile، وتجديد الروابط المنتهية، وتمرير الكوكيز، وفحص SHA-256/MD5، وحارس المساحة، وتحديثات minisign.",
-      proto_lbl: "الصيغ المدعومة",
+      pipe_title: "مسار دمج الوسائط بـ Rust خالص",
+      pipe_sub: "اختر نوع المصدر لتتبع كل مرحلة داخل الملف التنفيذي ذي حجم 5.5 MB",
+      pipe_bb: "BarqBeam: 0 برامج خارجية مطلوبة",
+      pipe_typ: "الطريقة المعتادة: ملفات yt-dlp وPython وFFmpeg خارجية",
       proof_h: "لقطات مقاسة على ويندوز",
-      proof_sub: "صور غير معدّلة مباشرة من مدير المهام وYouTube والواجهة الرئيسية.",
+      proof_sub: "صور غير معدّلة مباشرة من مدير المهام وYouTube والواجهة الرئيسية. اضغط على أي لقطة للتكبير الكامل.",
       tab_ram: "مدير المهام",
       tab_ytw: "مشغّل YouTube",
       tab_yth: "رئيسية YouTube",
       tab_home: "الواجهة الرئيسية",
+      pins_hide: "إخفاء المؤشرات",
+      pins_show: "إظهار المؤشرات",
+      expand: "تكبير",
       cap_ram: "7.0 MB فقط من الذاكرة في مدير المهام أثناء تحميل ملف من 5 أجزاء بسرعة 3.58 MB/s وبصفر عمليات WebView2.",
       cap_ytw: "قائمة الجودات والأحجام مباشرة فوق مشغّل YouTube مع نافذة التحميل الجديدة.",
       cap_yth: "قائمة جودات مدمجة مباشرة على الصفحة الرئيسية لـ YouTube.",
       cap_home: "الواجهة الرئيسية الداكنة مع القوائم والتصنيفات ودعم كامل للعربية وRTL.",
+      p1_t: "7.0 MB رامات",
+      p1_s: "مقاسة على صف BarqBeam",
+      p2_t: "0 عمليات WebView2",
+      p2_s: "نافذة Win32 الأصلية فقط نشطة",
+      p3_t: "سرعة 3.58 MB/s",
+      p3_s: "39.91 / 105.34 MB قيد التحميل",
+      p4_t: "تقسيم 5 أجزاء",
+      p4_s: "الجزء #5 مكتوب ومكتمل",
       vid_h: "تفعيل الإضافة في 55 ثانية",
       vid_sub: "الإضافة مرفقة داخل مجلد تثبيت BarqBeam. ثلاث خطوات سريعة لحين نشرها على متجر Chrome.",
       s1_t: "افتح مجلد الإضافة المرفق",
@@ -1867,24 +2221,11 @@
     });
     en.copied = "Copied";
     en.ins_resume = "Resume";
+    en.ins_stall_on = "Stalled #2";
+    en.pins_show = "Show pins";
 
     let currentLang = "en";
     const langBtn = document.getElementById("langToggle");
-    function setLang(lang) {
-      currentLang = lang;
-      document.documentElement.lang = lang;
-      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
-      langBtn.textContent = lang === "ar" ? "English" : "العربية";
-      document.querySelectorAll("[data-i18n]").forEach(el => {
-        const k = el.dataset.i18n;
-        if (lang === "ar" && ar[k]) el.textContent = ar[k];
-        else if (en[k]) el.textContent = en[k];
-      });
-      renderActiveShot();
-      renderLanes();
-      updateInsToggleLabel();
-    }
-    langBtn.addEventListener("click", () => setLang(currentLang === "en" ? "ar" : "en"));
 
     /* Mobile drawer */
     const menuBtn = document.getElementById("menuBtn");
@@ -1898,78 +2239,264 @@
       menuBtn.setAttribute("aria-expanded", "false");
     }));
 
-    /* Copy buttons */
-    function bindCopy(id, value) {
-      const btn = document.getElementById(id);
+    /* Copy helper */
+    function copyText(btn, value) {
       if (!btn) return;
-      btn.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          btn.textContent = currentLang === "ar" ? ar.copied : en.copied;
-          setTimeout(() => {
-            btn.textContent = currentLang === "ar" ? ar.copy : en.copy;
-          }, 1500);
-        } catch {}
-      });
+      navigator.clipboard.writeText(value).then(() => {
+        btn.textContent = currentLang === "ar" ? ar.copied : en.copied;
+        setTimeout(() => {
+          btn.textContent = currentLang === "ar" ? ar.copy : en.copy;
+        }, 1500);
+      }).catch(() => {});
     }
-    bindCopy("copyScoop", "scoop bucket add qendral https://github.com/qendral/scoop-bucket && scoop install barqbeam");
-    bindCopy("copyHash", "F124B61D636670C800B69C072568E57DE99D62FB9F2C3D31E41DBE8D12C1CEF0");
+    document.getElementById("copyHash").addEventListener("click", e => {
+      copyText(e.currentTarget, "F124B61D636670C800B69C072568E57DE99D62FB9F2C3D31E41DBE8D12C1CEF0");
+    });
 
-    /* 2. Proof screenshot switcher */
-    const shots = {
-      ram: {
+    /* Upgrade 4: Install & Verify CLI Switcher */
+    const cliData = {
+      scoop: {
+        lines: [
+          '<span class="cli-prompt">$</span>scoop bucket add qendral https://github.com/qendral/scoop-bucket',
+          '<span class="cli-prompt">$</span>scoop install barqbeam'
+        ],
+        copy: "scoop bucket add qendral https://github.com/qendral/scoop-bucket && scoop install barqbeam"
+      },
+      hash: {
+        lines: [
+          '<span class="cli-prompt">&gt;</span>Get-FileHash BarqBeam_1.2.0_x64-setup.exe -Algorithm SHA256',
+          '<span class="muted">F124B61D636670C800B69C072568E57DE99D62FB9F2C3D31E41DBE8D12C1CEF0</span>'
+        ],
+        copy: "Get-FileHash BarqBeam_1.2.0_x64-setup.exe -Algorithm SHA256"
+      },
+      direct: {
+        lines: [
+          'https://github.com/qendral/barqbeam-releases/releases/tag/v1.2.0',
+          '<span class="muted">5.52 MB · Per-user NSIS · WinGet PR #517046 pending review</span>'
+        ],
+        copy: "https://github.com/qendral/barqbeam-releases/releases/tag/v1.2.0"
+      }
+    };
+    let activeCli = "scoop";
+    const cliCode = document.getElementById("cliCode");
+    document.getElementById("copyCli").addEventListener("click", e => copyText(e.currentTarget, cliData[activeCli].copy));
+    document.querySelectorAll(".cli-tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        activeCli = tab.dataset.cli;
+        document.querySelectorAll(".cli-tab").forEach(t => t.setAttribute("aria-selected", String(t === tab)));
+        cliCode.innerHTML = cliData[activeCli].lines.map(l => `<span>${l}</span>`).join("");
+      });
+    });
+
+    /* Upgrade 2: Interactive Pure-Rust Media Pipeline */
+    const pipelines = {
+      yt: [
+        { en: ["Capture", "Extension reads SABR session and quality picker on page", "MV3"], ar: ["التقاط", "الإضافة تقرأ جلسة SABR وتعرض قائمة الجودات", "MV3"], cls: "" },
+        { en: ["Resolve", "Exact ei + id match verifies the active video session", "Rust"], ar: ["تحقق", "مطابقة ei وid تتأكد من الجلسة النشطة", "Rust"], cls: "rust" },
+        { en: ["Range fetch", "Parallel video, audio, and .SRT/.VTT subtitle streams", "Rust"], ar: ["جلب مجزّأ", "تحميل الفيديو والصوت وترجمات SRT/VTT بالتوازي", "Rust"], cls: "rust" },
+        { en: ["Mux", "Native MP4 or WebM/EBML container muxer", "Rust"], ar: ["دمج", "مدمج MP4 وWebM/EBML أصلي بدون FFmpeg", "Rust"], cls: "rust" },
+        { en: ["Write", "Direct-to-disk output with optional checksum", "Disk"], ar: ["كتابة", "حفظ مباشر على القرص مع فحص بصمة اختياري", "Disk"], cls: "active-step" }
+      ],
+      hls: [
+        { en: ["Capture", "Detects .m3u8 playlist and bitrate variants", "MV3"], ar: ["التقاط", "اكتشاف قائمة .m3u8 وكل الجودات المتاحة", "MV3"], cls: "" },
+        { en: ["Parse", "Reads segments, sequence index, and key URI", "Rust"], ar: ["تحليل", "قراءة المقاطع والترتيب ورابط مفتاح التشفير", "Rust"], cls: "rust" },
+        { en: ["Decrypt", "Built-in AES-128 decryption on incoming chunks", "Rust"], ar: ["فك تشفير", "فك AES-128 مدمج أثناء وصول الأجزاء", "Rust"], cls: "rust" },
+        { en: ["Remux", "Native TS-to-MP4 remuxing without spawning FFmpeg", "Rust"], ar: ["تحويل", "تحويل TS إلى MP4 داخلياً دون استدعاء FFmpeg", "Rust"], cls: "rust" },
+        { en: ["Write", "Clean playable MP4 saved to chosen category folder", "Disk"], ar: ["كتابة", "ملف MP4 جاهز في مجلد التصنيف المحدد", "Disk"], cls: "active-step" }
+      ],
+      dash: [
+        { en: ["Capture", "Reads .mpd manifest and adaptive video/audio sets", "MV3"], ar: ["التقاط", "قراءة ملف .mpd ومسارات الفيديو والصوت", "MV3"], cls: "" },
+        { en: ["Select", "Picks target resolution, codec, and language track", "Rust"], ar: ["اختيار", "تحديد الدقة والكودك ومسار الصوت المطلوب", "Rust"], cls: "rust" },
+        { en: ["Range fetch", "Downloads init and media segments concurrently", "Rust"], ar: ["جلب مجزّأ", "تنزيل المقاطع بالتوازي مع استرداد التعثر", "Rust"], cls: "rust" },
+        { en: ["Mux", "Merges video + audio timelines natively in Rust", "Rust"], ar: ["دمج", "تجميع مساري الفيديو والصوت داخلياً بـ Rust", "Rust"], cls: "rust" },
+        { en: ["Write", "Zero external merge delay and Win32 progress handoff", "Disk"], ar: ["كتابة", "حفظ سريع مع متابعة عبر نافذة Win32", "Disk"], cls: "active-step" }
+      ],
+      host: [
+        { en: ["Intercept", "Captures MediaFire, Pixeldrain, or GoFile link", "MV3"], ar: ["التقاط", "التقاط روابط MediaFire أو Pixeldrain أو GoFile", "MV3"], cls: "" },
+        { en: ["Resolve", "Direct Rust resolver fetches the signed file URL", "Rust"], ar: ["استخراج", "محلّل Rust يجلب رابط التنزيل المباشر تلقائياً", "Rust"], cls: "rust" },
+        { en: ["Resume", "Forwards cookies, Basic Auth, or refreshes expired links", "Rust"], ar: ["استكمال", "تمرير الكوكيز وتجديد الروابط المنتهية عند الاستئناف", "Rust"], cls: "rust" },
+        { en: ["Transfer", "1 to 32 adaptive Range lanes with work-stealing", "Rust"], ar: ["نقل", "1 إلى 32 جزء Range مع سحب الباقي من البطيء", "Rust"], cls: "rust" },
+        { en: ["Verify", "Streaming SHA-256 or MD5 integrity check on completion", "Disk"], ar: ["تحقق", "فحص SHA-256 أو MD5 فور اكتمال الملف", "Disk"], cls: "active-step" }
+      ]
+    };
+    let activePipe = "yt";
+    const pipeFlow = document.getElementById("pipeFlow");
+    function renderPipeline() {
+      const steps = pipelines[activePipe];
+      const isAr = currentLang === "ar";
+      pipeFlow.innerHTML = steps.map((s, i) => {
+        const [title, desc, badge] = isAr ? s.ar : s.en;
+        return `
+          <div class="pipe-step ${s.cls}">
+            <div class="pipe-step-top">
+              <span>0${i + 1}</span>
+              <span class="pipe-badge">${badge}</span>
+            </div>
+            <strong>${title}</strong>
+            <span>${desc}</span>
+          </div>
+        `;
+      }).join("");
+    }
+    document.querySelectorAll(".pipe-tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        activePipe = tab.dataset.pipe;
+        document.querySelectorAll(".pipe-tab").forEach(t => t.setAttribute("aria-selected", String(t === tab)));
+        renderPipeline();
+      });
+    });
+
+    /* Upgrade 3: Proof Switcher + Annotated Pins + Lightbox */
+    const shots = [
+      {
+        key: "ram",
         src: "assets/ram-clean.webp",
         w: 1920, h: 910,
         alt: "Windows Task Manager showing BarqBeam using 7.0 MB RAM during an active 5-part download at 3.58 MB/s with zero WebView2 processes",
         meta: "7.0 MB RAM · 1.4% CPU · 5 parts",
-        capKey: "cap_ram"
+        capKey: "cap_ram",
+        tabKey: "tab_ram"
       },
-      ytw: {
+      {
+        key: "ytw",
         src: "assets/yt-watch.webp",
         w: 1882, h: 784,
         alt: "BarqBeam YouTube watch page quality picker showing 14 qualities alongside the New Download dialog",
         meta: "14 qualities · MP4 / WebM",
-        capKey: "cap_ytw"
+        capKey: "cap_ytw",
+        tabKey: "tab_ytw"
       },
-      yth: {
+      {
+        key: "yth",
         src: "assets/yt-home.webp",
         w: 1877, h: 776,
         alt: "BarqBeam extension quality dropdown open on the YouTube home feed",
         meta: "18 qualities · Up to 4K",
-        capKey: "cap_yth"
+        capKey: "cap_yth",
+        tabKey: "tab_yth"
       },
-      home: {
+      {
+        key: "home",
         src: "assets/home.webp",
         w: 1920, h: 1016,
         alt: "BarqBeam desktop application main window with queues, categories, and dark graphite theme",
         meta: "Tauri v2 · EN / AR RTL",
-        capKey: "cap_home"
+        capKey: "cap_home",
+        tabKey: "tab_home"
       }
-    };
-    let activeShot = "ram";
+    ];
+    let shotIdx = 0;
+    let pinsVisible = true;
+    let activePin = -1;
     const proofImg = document.getElementById("proofImg");
     const proofCap = document.getElementById("proofCap");
     const proofMeta = document.getElementById("proofMeta");
+    const calloutLayer = document.getElementById("calloutLayer");
+    const pinLegend = document.getElementById("pinLegend");
+    const togglePinsBtn = document.getElementById("togglePinsBtn");
+
     function renderActiveShot() {
-      const s = shots[activeShot];
+      const s = shots[shotIdx];
       proofImg.src = s.src;
       proofImg.width = s.w;
       proofImg.height = s.h;
       proofImg.alt = s.alt;
       proofMeta.textContent = s.meta;
       proofCap.textContent = currentLang === "ar" ? ar[s.capKey] : en[s.capKey];
+
+      const isRam = s.key === "ram";
+      calloutLayer.classList.toggle("hidden", !isRam || !pinsVisible);
+      pinLegend.classList.toggle("hidden", !isRam);
+      togglePinsBtn.style.display = isRam ? "inline-flex" : "none";
+      togglePinsBtn.textContent = pinsVisible
+        ? (currentLang === "ar" ? ar.pins_hide : en.pins_hide)
+        : (currentLang === "ar" ? ar.pins_show : en.pins_show);
+      document.querySelectorAll(".tab-btn").forEach((b, i) => {
+        b.setAttribute("aria-selected", String(i === shotIdx));
+      });
     }
-    document.querySelectorAll(".tab-btn").forEach(btn => {
+    document.querySelectorAll(".tab-btn").forEach((btn, i) => {
       btn.addEventListener("click", () => {
-        activeShot = btn.dataset.shot;
-        document.querySelectorAll(".tab-btn").forEach(b => {
-          b.setAttribute("aria-selected", String(b === btn));
-        });
+        shotIdx = i;
         renderActiveShot();
       });
     });
+    togglePinsBtn.addEventListener("click", e => {
+      e.stopPropagation();
+      pinsVisible = !pinsVisible;
+      renderActiveShot();
+    });
 
-    /* 3. Click-to-play video facade (privacy-enhanced embed, zero Error 153 on load) */
+    function highlightPin(idx) {
+      activePin = idx;
+      document.querySelectorAll(".pin").forEach(p => p.classList.toggle("active", Number(p.dataset.pin) === idx));
+      document.querySelectorAll(".pin-item").forEach(p => p.classList.toggle("active", Number(p.dataset.pin) === idx));
+    }
+    document.querySelectorAll("[data-pin]").forEach(el => {
+      el.addEventListener("click", e => {
+        e.stopPropagation();
+        const i = Number(el.dataset.pin);
+        highlightPin(activePin === i ? -1 : i);
+      });
+      el.addEventListener("mouseenter", () => highlightPin(Number(el.dataset.pin)));
+      el.addEventListener("mouseleave", () => highlightPin(-1));
+    });
+
+    /* Lightbox */
+    const lb = document.getElementById("lightbox");
+    const lbImg = document.getElementById("lbImg");
+    const lbTitle = document.getElementById("lbTitle");
+    const lbCount = document.getElementById("lbCount");
+    const lbCap = document.getElementById("lbCap");
+    function updateLightbox() {
+      const s = shots[shotIdx];
+      lbImg.src = s.src;
+      lbImg.alt = s.alt;
+      lbTitle.textContent = currentLang === "ar" ? ar[s.tabKey] : en[s.tabKey];
+      lbCount.textContent = `${shotIdx + 1} / ${shots.length}`;
+      lbCap.textContent = currentLang === "ar" ? ar[s.capKey] : en[s.capKey];
+    }
+    function openLightbox() {
+      updateLightbox();
+      lb.classList.add("open");
+      document.body.style.overflow = "hidden";
+    }
+    function closeLightbox() {
+      lb.classList.remove("open");
+      document.body.style.overflow = "";
+    }
+    document.getElementById("proofFrame").addEventListener("click", openLightbox);
+    document.getElementById("expandShotBtn").addEventListener("click", e => {
+      e.stopPropagation();
+      openLightbox();
+    });
+    document.getElementById("lbClose").addEventListener("click", closeLightbox);
+    document.getElementById("lbPrev").addEventListener("click", () => {
+      shotIdx = (shotIdx - 1 + shots.length) % shots.length;
+      renderActiveShot();
+      updateLightbox();
+    });
+    document.getElementById("lbNext").addEventListener("click", () => {
+      shotIdx = (shotIdx + 1) % shots.length;
+      renderActiveShot();
+      updateLightbox();
+    });
+    lb.addEventListener("click", e => { if (e.target === lb) closeLightbox(); });
+    document.addEventListener("keydown", e => {
+      if (!lb.classList.contains("open")) return;
+      if (e.key === "Escape") closeLightbox();
+      else if (e.key === "ArrowRight") {
+        shotIdx = (shotIdx + 1) % shots.length;
+        renderActiveShot();
+        updateLightbox();
+      } else if (e.key === "ArrowLeft") {
+        shotIdx = (shotIdx - 1 + shots.length) % shots.length;
+        renderActiveShot();
+        updateLightbox();
+      }
+    });
+
+    /* Click-to-play video facade */
     const playBtn = document.getElementById("playVideoBtn");
     const videoShell = document.getElementById("videoShell");
     if (playBtn) {
@@ -1984,72 +2511,103 @@
       });
     }
 
-    /* 4. Interactive Byte-Range Engine Preview (transform: scaleX only) */
+    /* Upgrade 1: Interactive Byte-Range Engine with real Work-Stealing */
     const TOTAL_MB = 105.34;
     const MAX_VISIBLE_LANES = 5;
     let laneCount = 8;
     let running = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let lanes = [];
     let rangeFills = [];
+    let rangeSteals = [];
     let rowEls = [];
     let lastTs = 0;
+    let stallActive = false;
+    let lastEvent = "";
+    let lastEventTone = "";
+    let eventMode = "ready";
 
     const rangeMapEl = document.getElementById("rangeMap");
     const laneListEl = document.getElementById("laneList");
     const insProgress = document.getElementById("insProgress");
     const insSpeed = document.getElementById("insSpeed");
     const insStatus = document.getElementById("insStatus");
+    const insEvent = document.getElementById("insEvent");
+    const insStall = document.getElementById("insStall");
+    const insStallText = document.getElementById("insStallText");
     const insToggle = document.getElementById("insToggle");
     const insToggleText = document.getElementById("insToggleText");
     const insToggleIcon = document.getElementById("insToggleIcon");
     const insReset = document.getElementById("insReset");
 
+    function setEvent(text, tone = "") {
+      lastEvent = text;
+      lastEventTone = tone;
+      insEvent.textContent = text;
+      insEvent.className = "ins-event" + (tone ? " " + tone : "");
+    }
+
     function updateInsToggleLabel() {
-      const done = lanes.length > 0 && lanes.every(l => l.pct >= 1);
+      const done = lanes.length > 0 && lanes.every(l => l.pct >= 0.999);
       if (done) {
         insToggleText.textContent = currentLang === "ar" ? "إعادة" : "Replay";
         insToggleIcon.innerHTML = '<polygon points="7 5 19 12 7 19 7 5"/>';
-        return;
-      }
-      if (running) {
+      } else if (running) {
         insToggleText.textContent = currentLang === "ar" ? ar.ins_pause : en.ins_pause;
         insToggleIcon.innerHTML = '<rect x="7" y="5" width="3" height="14" rx="1"/><rect x="14" y="5" width="3" height="14" rx="1"/>';
       } else {
         insToggleText.textContent = currentLang === "ar" ? ar.ins_resume : en.ins_resume;
         insToggleIcon.innerHTML = '<polygon points="7 5 19 12 7 19 7 5"/>';
       }
+      insStallText.textContent = stallActive
+        ? (currentLang === "ar" ? ar.ins_stall_on : en.ins_stall_on)
+        : (currentLang === "ar" ? ar.ins_stall : en.ins_stall);
+      insStall.classList.toggle("warn-active", stallActive);
+    }
+
+    function refreshReadyEvent() {
+      if (eventMode !== "ready") return;
+      setEvent(currentLang === "ar"
+        ? "الوضع التلقائي نشط · اضغط «إبطاء جزء» لتجربة Work-Stealing"
+        : "Adaptive scheduler ready · click Slow lane to trigger work-stealing");
     }
 
     function initLanes(count) {
       laneCount = count;
+      stallActive = false;
+      eventMode = "ready";
       const each = TOTAL_MB / count;
       lanes = Array.from({ length: count }, (_, i) => {
-        // Stagger initial progress so first frame feels alive and asymmetric
-        const seed = [0.92, 0.74, 0.46, 1.0, 0.28, 0.61, 0.14, 0.08];
-        const pct = count === 4 ? [0.86, 0.52, 0.18, 1.0][i] : seed[i % seed.length] * (i < 5 ? 1 : 0.45);
-        const speed = 0.42 + ((i * 37) % 11) * 0.065;
+        const seed = [0.92, 0.42, 0.68, 1.0, 0.34, 0.61, 0.14, 0.08];
+        const pct = count === 4 ? [0.86, 0.30, 0.56, 1.0][i] : seed[i % seed.length] * (i < 5 ? 1 : 0.45);
+        const speed = 0.48 + ((i * 37) % 11) * 0.065;
         return {
           id: i + 1,
           size: each,
-          pct: Math.min(1, pct),
-          baseSpeed: speed
+          downloaded: each * Math.min(1, pct),
+          baseSpeed: speed,
+          slow: false,
+          stolenFrac: 0
         };
       });
 
-      // Build top segmented byte-range bar
       rangeMapEl.style.gridTemplateColumns = `repeat(${count}, minmax(0, 1fr))`;
       rangeMapEl.innerHTML = "";
-      rangeFills = lanes.map(() => {
+      rangeFills = [];
+      rangeSteals = [];
+      lanes.forEach(() => {
         const cell = document.createElement("div");
         cell.className = "range-cell";
         const fill = document.createElement("div");
         fill.className = "range-fill";
+        const steal = document.createElement("div");
+        steal.className = "range-steal";
         cell.appendChild(fill);
+        cell.appendChild(steal);
         rangeMapEl.appendChild(cell);
-        return fill;
+        rangeFills.push(fill);
+        rangeSteals.push(steal);
       });
 
-      // Build max 5 lane detail rows + quiet overflow summary
       laneListEl.innerHTML = "";
       rowEls = [];
       const shown = Math.min(count, MAX_VISIBLE_LANES);
@@ -2075,8 +2633,32 @@
         more.id = "laneMore";
         laneListEl.appendChild(more);
       }
+      refreshReadyEvent();
       renderLanes();
       updateInsToggleLabel();
+    }
+
+    function attemptWorkSteal(finishedLane) {
+      let victim = null;
+      let maxRem = 0;
+      for (const l of lanes) {
+        const rem = l.size - l.downloaded;
+        if (l !== finishedLane && rem > 1.2 && rem > maxRem && (l.slow || maxRem === 0)) {
+          victim = l;
+          maxRem = rem;
+        }
+      }
+      if (!victim) return false;
+      const take = maxRem * 0.5;
+      victim.size -= take;
+      victim.stolenFrac = Math.min(0.9, victim.stolenFrac + take / (TOTAL_MB / laneCount));
+      finishedLane.size += take;
+      const msg = currentLang === "ar"
+        ? `الجزء #${finishedLane.id} سحب ${take.toFixed(1)} MB من الجزء #${victim.id}`
+        : `Lane #${finishedLane.id} stole ${take.toFixed(1)} MB from stalled lane #${victim.id}`;
+      eventMode = "stole";
+      setEvent(msg, "highlight");
+      return true;
     }
 
     function renderLanes() {
@@ -2086,22 +2668,37 @@
       const isAr = currentLang === "ar";
 
       lanes.forEach((l, i) => {
-        downloaded += l.size * l.pct;
-        const isDone = l.pct >= 0.999;
+        l.pct = l.size > 0 ? Math.min(1, l.downloaded / l.size) : 1;
+        downloaded += l.downloaded;
+        const isDone = l.downloaded >= l.size - 0.01;
         if (isDone) doneCount++;
-        else activeSpeed += l.baseSpeed;
+        else activeSpeed += l.slow ? l.baseSpeed * 0.09 : l.baseSpeed;
 
         const rf = rangeFills[i];
         rf.style.transform = `scaleX(${l.pct.toFixed(4)})`;
         rf.classList.toggle("done", isDone);
+        rf.classList.toggle("slow", l.slow && !isDone);
+        rangeSteals[i].style.transform = `scaleX(${l.stolenFrac.toFixed(4)})`;
 
         if (i < rowEls.length) {
           const el = rowEls[i];
           el.fill.style.transform = `scaleX(${l.pct.toFixed(4)})`;
           el.fill.classList.toggle("done", isDone);
-          el.bytes.textContent = `${(l.size * l.pct).toFixed(1)} / ${l.size.toFixed(1)}`;
-          el.state.textContent = isDone ? (isAr ? "مكتمل" : "Done") : (running ? (isAr ? "نشط" : "Active") : (isAr ? "متوقف" : "Paused"));
-          el.state.className = "lane-state " + (isDone ? "done" : (running ? "active" : ""));
+          el.fill.classList.toggle("slow", l.slow && !isDone);
+          el.bytes.textContent = `${l.downloaded.toFixed(1)} / ${l.size.toFixed(1)}`;
+          if (isDone) {
+            el.state.textContent = isAr ? "مكتمل" : "Done";
+            el.state.className = "lane-state done";
+          } else if (l.slow && running) {
+            el.state.textContent = isAr ? "بطيء" : "Slow";
+            el.state.className = "lane-state slow";
+          } else if (running) {
+            el.state.textContent = isAr ? "نشط" : "Active";
+            el.state.className = "lane-state active";
+          } else {
+            el.state.textContent = isAr ? "متوقف" : "Paused";
+            el.state.className = "lane-state";
+          }
         }
       });
 
@@ -2141,10 +2738,13 @@
       if (running) {
         let active = false;
         lanes.forEach(l => {
-          if (l.pct < 1) {
+          if (l.downloaded < l.size - 0.01) {
             active = true;
-            // Subtle deterministic pacing so work-stealing effect reads calmly
-            l.pct = Math.min(1, l.pct + (l.baseSpeed * 0.085 * dt) / (l.size / 13.2));
+            const mult = l.slow ? 0.09 : 1;
+            l.downloaded = Math.min(l.size, l.downloaded + l.baseSpeed * 1.15 * mult * dt);
+            if (l.downloaded >= l.size - 0.01 && stallActive) {
+              attemptWorkSteal(l);
+            }
           }
         });
         renderLanes();
@@ -2156,6 +2756,24 @@
       requestAnimationFrame(tick);
     }
 
+    insStall.addEventListener("click", () => {
+      if (lanes.every(l => l.downloaded >= l.size - 0.01)) initLanes(laneCount);
+      stallActive = true;
+      const target = lanes[1] || lanes[0];
+      target.slow = true;
+      running = true;
+      if (target.downloaded > target.size * 0.78) target.downloaded = target.size * 0.25;
+      eventMode = "throttled";
+      setEvent(currentLang === "ar"
+        ? `تم إبطاء الجزء #${target.id} · جاري سحب الباقي تلقائياً فور انتهاء جزء آخر`
+        : `Lane #${target.id} throttled · idle lanes will steal its remaining bytes`, "warn");
+      // If a lane is already complete, steal immediately for instant tactile feedback!
+      const ready = lanes.find(l => l !== target && l.downloaded >= l.size - 0.01);
+      if (ready) attemptWorkSteal(ready);
+      renderLanes();
+      updateInsToggleLabel();
+    });
+
     document.querySelectorAll(".seg-btn").forEach(btn => {
       btn.addEventListener("click", () => {
         const count = Number(btn.dataset.seg);
@@ -2165,7 +2783,7 @@
       });
     });
     insToggle.addEventListener("click", () => {
-      if (lanes.every(l => l.pct >= 1)) {
+      if (lanes.every(l => l.downloaded >= l.size - 0.01)) {
         running = true;
         initLanes(laneCount);
         return;
@@ -2179,8 +2797,72 @@
       initLanes(laneCount);
     });
 
+    /* Language switcher */
+    function setLang(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      langBtn.textContent = lang === "ar" ? "English" : "العربية";
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const k = el.dataset.i18n;
+        if (lang === "ar" && ar[k]) el.textContent = ar[k];
+        else if (en[k]) el.textContent = en[k];
+      });
+      renderPipeline();
+      renderActiveShot();
+      refreshReadyEvent();
+      renderLanes();
+      updateInsToggleLabel();
+      if (lb.classList.contains("open")) updateLightbox();
+    }
+    langBtn.addEventListener("click", () => setLang(currentLang === "en" ? "ar" : "en"));
+
+    /* Upgrade 5: Scroll-linked 5-segment reading rail + active nav spy + once-only reveal */
+    const sectionIds = ["architecture", "proof", "setup", "compare", "faq"];
+    const sectionEls = sectionIds.map(id => document.getElementById(id));
+    const railFills = sectionIds.map((_, i) => document.getElementById("rr" + i));
+    const spyLinks = [...document.querySelectorAll("[data-spy]")];
+
+    function updateScrollRail() {
+      const y = window.scrollY;
+      const vh = window.innerHeight;
+      const probe = y + vh * 0.35;
+      let activeId = sectionIds[0];
+      sectionEls.forEach((el, i) => {
+        if (!el) return;
+        const top = el.offsetTop;
+        const h = Math.max(1, el.offsetHeight);
+        const pct = Math.max(0, Math.min(1, (probe - top) / h));
+        const fill = railFills[i];
+        fill.style.transform = `scaleX(${pct.toFixed(4)})`;
+        fill.classList.toggle("done", pct >= 0.99);
+        if (probe >= top) activeId = sectionIds[i];
+      });
+      spyLinks.forEach(a => a.classList.toggle("active", a.dataset.spy === activeId && y > 240));
+    }
+    window.addEventListener("scroll", updateScrollRail, { passive: true });
+    window.addEventListener("resize", updateScrollRail, { passive: true });
+
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver(entries => {
+        entries.forEach(en => {
+          if (en.isIntersecting) {
+            en.target.classList.add("in");
+            io.unobserve(en.target);
+          }
+        });
+      }, { threshold: 0.04, rootMargin: "0px 0px -20px 0px" });
+      document.querySelectorAll(".sr").forEach(el => io.observe(el));
+    } else {
+      document.querySelectorAll(".sr").forEach(el => el.classList.add("in"));
+    }
+
+    /* Boot */
+    renderPipeline();
+    renderActiveShot();
     initLanes(8);
     if (window.location.hash === "#ar") setLang("ar");
+    updateScrollRail();
     requestAnimationFrame(tick);
   </script>
 </body>

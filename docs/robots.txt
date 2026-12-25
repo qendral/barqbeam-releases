@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://qendral.github.io/barqbeam-releases/sitemap.xml

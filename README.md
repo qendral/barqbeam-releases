@@ -37,6 +37,7 @@
 </p>
 
 <p align="center">
+  <a href="https://qendral.github.io/barqbeam-releases/">Website</a> ·
   <a href="#highlights">Highlights</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#barqbeam-vs-idm">Comparison</a> ·

@@ -39,6 +39,7 @@
 </p>
 
 <p align="center">
+  <a href="https://qendral.github.io/barqbeam-releases/">الموقع الرسمي</a> ·
   <a href="#أبرز-المزايا">المزايا</a> ·
   <a href="#البنية-الهندسية">البنية</a> ·
   <a href="#المقارنة-مع-idm">المقارنة</a> ·

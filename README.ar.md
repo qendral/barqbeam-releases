@@ -121,8 +121,13 @@
 ## البدء السريع
 
 1. حمّل أحدث ملف `BarqBeam_*_x64-setup.exe` من [صفحة الإصدارات](https://github.com/qendral/barqbeam-releases/releases/latest) وشغّله. لا يتطلب التثبيت صلاحيات مدير.
+   أو ثبّته مباشرة عبر [Scoop](https://scoop.sh):
+   ```powershell
+   scoop bucket add qendral https://github.com/qendral/scoop-bucket
+   scoop install barqbeam
+   ```
 2. اتبع دليل الترحيب عند أول تشغيل لتفعيل الإضافة المدمجة في Chrome أو Edge أو Brave أو Firefox. أعد فتحه في أي وقت من Settings ← Extensions ← Watch video guide.
-3. تفضّل الشرح المرئي؟ [شاهد فيديو الإعداد على YouTube](https://youtu.be/6rKEOtQPAIc).
+3. تفضّل الشرح المرئي؟ [شاهد فيديو الإعداد على YouTube](https://youtu.be/6rKEOtQPAIc)، أو شاركنا رأيك في [نقاشات GitHub](https://github.com/qendral/barqbeam-releases/discussions/1).
 
 ---
 
@@ -135,6 +140,7 @@
 | سلامة التحديثات | يُرفق كل إصدار بملف `.sig` يُتحقّق منه بمفتاح `minisign` العام المدمج قبل تشغيل المثبّت. |
 | الترخيص | مفتوح المصدر تحت [رخصة MIT](LICENSE). |
 | البيانات والخصوصية | بلا إعلانات أو حسابات أو تتبّع. تُحفظ التحميلات والإعدادات محلياً في SQLite. |
+| بيانات الأدلة | [ملف PAD XML](https://raw.githubusercontent.com/qendral/barqbeam-releases/main/pad.xml) · [مستودع Scoop](https://github.com/qendral/scoop-bucket) |
 
 ---
 

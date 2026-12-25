@@ -119,8 +119,13 @@ BarqBeam is built on a Tauri + React desktop shell powered by four dedicated sub
 ## Quick Start
 
 1. Download `BarqBeam_*_x64-setup.exe` from [Releases](https://github.com/qendral/barqbeam-releases/releases/latest) and run it. No admin rights are required.
+   Or install via [Scoop](https://scoop.sh):
+   ```powershell
+   scoop bucket add qendral https://github.com/qendral/scoop-bucket
+   scoop install barqbeam
+   ```
 2. Follow the Welcome Guide on first launch to load the bundled extension in Chrome, Edge, Brave, or Firefox. Reopen it anytime from Settings → Extensions → Watch video guide.
-3. Prefer a walkthrough? [Watch the setup video on YouTube](https://youtu.be/6rKEOtQPAIc).
+3. Prefer a walkthrough? [Watch the setup video on YouTube](https://youtu.be/6rKEOtQPAIc), or share feedback in [GitHub Discussions](https://github.com/qendral/barqbeam-releases/discussions/1).
 
 ---
 
@@ -133,6 +138,7 @@ BarqBeam is built on a Tauri + React desktop shell powered by four dedicated sub
 | Update integrity | Every release ships with a `.sig` file verified via `minisign` against the bundled public key before launch. |
 | License | Open source under the [MIT License](LICENSE). |
 | Data and privacy | No ads, no accounts, and no telemetry. Downloads and settings stay locally in SQLite. |
+| Directory metadata | [PAD XML v3.11](https://raw.githubusercontent.com/qendral/barqbeam-releases/main/pad.xml) · [Scoop bucket](https://github.com/qendral/scoop-bucket) |
 
 ---
 

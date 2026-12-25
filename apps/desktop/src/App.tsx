@@ -237,10 +237,10 @@ function AppContent() {
     return () => window.removeEventListener("paste", handlePaste);
   }, []);
 
-  // Refresh displayed progress when returning focus to main while a download is active
-  // (backend skips high-frequency progress floods to unfocused/minimized "main").
+  // Refresh displayed downloads when returning focus to main (backend skips high-frequency
+  // updates while minimized/unfocused and skips refreshable events while main is suspended).
   useEffect(() => {
-    if (!isTauri() || !hasActiveDownloading) return;
+    if (!isTauri()) return;
     const onFocus = () => {
       invoke<import('@/types').Download[]>('get_downloads')
         .then((list) => {
@@ -250,7 +250,7 @@ function AppContent() {
     };
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
-  }, [hasActiveDownloading]);
+  }, []);
 
   // Keep PC awake while downloads are actively transferring (optional setting)
   useEffect(() => {

@@ -985,6 +985,7 @@ pub fn mark_intake_started(
 #[tauri::command(rename_all = "snake_case")]
 pub fn open_native_progress_if_enabled(
     app_handle: tauri::AppHandle,
+    window: tauri::Window,
     state: State<'_, AppState>,
     download_id: String,
     filename: String,
@@ -997,12 +998,23 @@ pub fn open_native_progress_if_enabled(
         {
             if let Ok(uuid) = uuid::Uuid::parse_str(&download_id) {
                 crate::native_popup::open_native_progress_popup(&app_handle, uuid, &filename);
+                // Destroy the WebView2 intake popup directly from Rust so WebView2 releases RAM immediately.
+                let label = window.label().to_string();
+                let app_clone = app_handle.clone();
+                let _ = app_handle.run_on_main_thread(move || {
+                    if let Some(wv) = app_clone.get_webview_window(&label) {
+                        let _ = wv.destroy();
+                    }
+                    if app_clone.webview_windows().is_empty() {
+                        crate::window_manager::WindowManager::trim_process_working_set();
+                    }
+                });
                 return true;
             }
         }
     }
     #[cfg(not(windows))]
-    let _ = (app_handle, state, download_id, filename);
+    let _ = (app_handle, window, state, download_id, filename);
     false
 }
 

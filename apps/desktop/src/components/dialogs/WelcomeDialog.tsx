@@ -15,8 +15,8 @@ import { Button } from '@/components/ui/button';
 import { useUIStore } from '@/stores/ui';
 
 const ONBOARDING_KEY = 'barqbeam-onboarding-done';
-const EXTENSION_GUIDE_VIDEO_URL = 'https://youtu.be/tR4X2Kdfq98';
-const EXTENSION_GUIDE_EMBED_URL = 'https://www.youtube-nocookie.com/embed/tR4X2Kdfq98?rel=0&modestbranding=1';
+const EXTENSION_GUIDE_VIDEO_URL = 'https://youtu.be/6rKEOtQPAIc';
+const EXTENSION_GUIDE_EMBED_URL = 'https://www.youtube-nocookie.com/embed/6rKEOtQPAIc?rel=0&modestbranding=1';
 
 function cleanDisplayPath(raw: string): string {
   return raw.replace(/^\\\\\?\\/, '');
@@ -208,7 +208,7 @@ export function WelcomeDialog() {
                 dir="ltr"
               >
                 <ExternalLink className="h-3 w-3" />
-                <span>youtu.be/tR4X2Kdfq98</span>
+                <span>youtu.be/6rKEOtQPAIc</span>
               </button>
               {showVideo && (
                 <Button

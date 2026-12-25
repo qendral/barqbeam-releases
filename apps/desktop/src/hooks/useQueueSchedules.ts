@@ -88,10 +88,24 @@ export function useQueueSchedules(): UseQueueSchedulesResult {
     // Fetch immediately
     fetchSchedules();
 
-    // Refresh every 30 seconds
-    const interval = setInterval(fetchSchedules, 30000);
+    // Refresh every 30 seconds only while visible so suspended windows aren't woken up
+    const interval = setInterval(() => {
+      if (!document.hidden) {
+        fetchSchedules();
+      }
+    }, 30000);
 
-    return () => clearInterval(interval);
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        fetchSchedules();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [fetchSchedules]);
 
   const hasActiveCountdown = Array.from(schedules.values()).some(

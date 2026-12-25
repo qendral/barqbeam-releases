@@ -238,9 +238,34 @@ impl AppState {
                                 event_name,
                                 "download-progress" | "segment-progress"
                             );
-                            if is_high_freq {
+                            let main_suspended = {
+                                #[cfg(windows)]
+                                {
+                                    crate::webview_memory::is_main_suspended()
+                                }
+                                #[cfg(not(windows))]
+                                {
+                                    false
+                                }
+                            };
+                            let skip_suspended_main = main_suspended
+                                && matches!(
+                                    event_name,
+                                    "download-progress"
+                                        | "segment-progress"
+                                        | "download-added"
+                                        | "download-status"
+                                        | "download-completed"
+                                        | "download-failed"
+                                        | "download-removed"
+                                        | "queue-updated"
+                                );
+                            if is_high_freq || skip_suspended_main {
                                 for (label, win) in app_handle.webview_windows() {
                                     if label == "main" {
+                                        if skip_suspended_main {
+                                            continue;
+                                        }
                                         let minimized = win.is_minimized().unwrap_or(false);
                                         let focused = win.is_focused().unwrap_or(false);
                                         if minimized || !focused {

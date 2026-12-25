@@ -10,14 +10,20 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::time::Duration;
 use tauri::{AppHandle, Manager, WebviewWindow};
 use webview2_com::Microsoft::Web::WebView2::Win32::{
-    ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+    ICoreWebView2_19, ICoreWebView2_3, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
     COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
 };
+use webview2_com::TrySuspendCompletedHandler;
 use windows_core::Interface;
 
 static IDLE_GEN: AtomicU64 = AtomicU64::new(0);
 static IS_LOW_MEM: AtomicBool = AtomicBool::new(false);
+static IS_SUSPENDED: AtomicBool = AtomicBool::new(false);
 static WEBVIEW_BROWSER_PID: AtomicU32 = AtomicU32::new(0);
+
+pub fn is_main_suspended() -> bool {
+    IS_SUSPENDED.load(Ordering::SeqCst)
+}
 
 const TH32CS_SNAPPROCESS: u32 = 0x0000_0002;
 const PROCESS_SET_QUOTA: u32 = 0x0100;
@@ -103,6 +109,68 @@ fn apply_memory_target_level(window: &WebviewWindow, low: bool) {
     });
 }
 
+fn suspend_main_window(window: &WebviewWindow) {
+    IS_SUSPENDED.store(true, Ordering::SeqCst);
+    IS_LOW_MEM.store(true, Ordering::SeqCst);
+
+    let _ = window.with_webview(move |wv| {
+        let controller = wv.controller();
+        // WebView2 requires the controller to be hidden before TrySuspend can succeed.
+        let _ = unsafe { controller.SetIsVisible(false) };
+
+        let Ok(core_wv) = (unsafe { controller.CoreWebView2() }) else {
+            return;
+        };
+
+        let mut pid: u32 = 0;
+        if unsafe { core_wv.BrowserProcessId(&mut pid) }.is_ok() && pid != 0 {
+            WEBVIEW_BROWSER_PID.store(pid, Ordering::Relaxed);
+        }
+
+        if let Ok(wv19) = core_wv.cast::<ICoreWebView2_19>() {
+            let _ = unsafe {
+                wv19.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW)
+            };
+        }
+
+        if let Ok(wv3) = core_wv.cast::<ICoreWebView2_3>() {
+            let handler = TrySuspendCompletedHandler::create(Box::new(move |err, is_successful| {
+                if err.is_ok() && is_successful && IS_SUSPENDED.load(Ordering::SeqCst) {
+                    trim_webview_tree_working_set();
+                }
+                Ok(())
+            }));
+            let _ = unsafe { wv3.TrySuspend(&handler) };
+        }
+    });
+}
+
+/// Resumes `"main"` from WebView2 suspension cleanly with zero page reload.
+pub fn on_main_restored(app: &AppHandle) {
+    if !IS_SUSPENDED.swap(false, Ordering::SeqCst) {
+        return;
+    }
+    IDLE_GEN.fetch_add(1, Ordering::SeqCst);
+    IS_LOW_MEM.store(false, Ordering::SeqCst);
+
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.with_webview(move |wv| {
+            let controller = wv.controller();
+            if let Ok(core_wv) = unsafe { controller.CoreWebView2() } {
+                if let Ok(wv3) = core_wv.cast::<ICoreWebView2_3>() {
+                    let _ = unsafe { wv3.Resume() };
+                }
+                if let Ok(wv19) = core_wv.cast::<ICoreWebView2_19>() {
+                    let _ = unsafe {
+                        wv19.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL)
+                    };
+                }
+            }
+            let _ = unsafe { controller.SetIsVisible(true) };
+        });
+    }
+}
+
 fn trim_webview_tree_working_set() {
     unsafe {
         let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
@@ -166,9 +234,20 @@ fn trim_webview_tree_working_set() {
 }
 
 fn apply_memory_target_level_unfocused(app: &AppHandle) {
-    for win in app.webview_windows().values() {
+    for (label, win) in app.webview_windows() {
+        if label == "main" {
+            if win.is_minimized().unwrap_or(false) {
+                if !IS_SUSPENDED.load(Ordering::SeqCst) {
+                    suspend_main_window(&win);
+                }
+                continue;
+            }
+            if IS_SUSPENDED.load(Ordering::SeqCst) {
+                continue;
+            }
+        }
         if !win.is_focused().unwrap_or(false) {
-            apply_memory_target_level(win, true);
+            apply_memory_target_level(&win, true);
         }
     }
 }
@@ -230,6 +309,7 @@ pub fn on_main_created(app: &AppHandle) {
 pub fn on_window_focused(app: &AppHandle, label: &str, focused: bool) {
     if focused {
         if label == "main" {
+            on_main_restored(app);
             IDLE_GEN.fetch_add(1, Ordering::SeqCst);
             IS_LOW_MEM.store(false, Ordering::SeqCst);
         }
@@ -249,15 +329,16 @@ pub fn on_main_focused(app: &AppHandle, focused: bool) {
     on_window_focused(app, "main", focused);
 }
 
-/// Aggressively drops memory usage shortly after minimizing to taskbar.
+/// Aggressively suspends and drops memory usage shortly after minimizing to taskbar.
 pub fn on_main_minimized(app: &AppHandle) {
     let gen = IDLE_GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    schedule_idle_reduction(app.clone(), gen, Duration::from_secs(1));
+    schedule_idle_reduction(app.clone(), gen, Duration::from_millis(500));
 }
 
 /// Resets cached WebView2 memory controller state once `"main"` is destroyed.
 pub fn on_main_destroyed() {
     IDLE_GEN.fetch_add(1, Ordering::SeqCst);
     IS_LOW_MEM.store(false, Ordering::SeqCst);
+    IS_SUSPENDED.store(false, Ordering::SeqCst);
     WEBVIEW_BROWSER_PID.store(0, Ordering::Relaxed);
 }

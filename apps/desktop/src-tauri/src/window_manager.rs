@@ -66,6 +66,8 @@ impl WindowManager {
         app_handle
             .run_on_main_thread(move || {
                 if let Some(window) = app_clone.get_webview_window("main") {
+                    #[cfg(windows)]
+                    crate::webview_memory::on_main_restored(&app_clone);
                     let _ = window.unminimize();
                     let _ = window.show();
                     let _ = window.set_focus();

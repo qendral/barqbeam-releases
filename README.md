@@ -29,7 +29,7 @@
 <p align="center">
   <a href="https://github.com/qendral/barqbeam-releases/releases/latest"><img src="screenshots/badges/v2/btn-download.svg" alt="Download for Windows x64" height="40" /></a>
   &nbsp;
-  <a href="https://youtu.be/tR4X2Kdfq98"><img src="screenshots/badges/v2/btn-video.svg" alt="Watch Setup Guide" height="40" /></a>
+  <a href="https://youtu.be/6rKEOtQPAIc"><img src="screenshots/badges/v2/btn-video.svg" alt="Watch Setup Guide" height="40" /></a>
 </p>
 
 <p align="center">
@@ -80,7 +80,7 @@ BarqBeam is built on a Tauri + React desktop shell powered by four dedicated sub
 - **Universal Highest-Quality Capture (MV3 Extension):** Early page hooks and stream sniffing across web players (YouTube, Reels/social feeds, embedded HTML5, HLS, and DASH players) to capture the highest available resolution and bitrate on any site — up to 4K/8K, never capped to low-res progressive streams — with automatic split video+audio pairing, HLS/playlist detection, a floating on-player quality/size picker, active cookie/header forwarding, and highlighted-text link extraction.
 - **Pure-Rust Media & Muxing Stack:** Native YouTube (SABR + automatic expired-link refresh on resume), HLS with AES-128 decryption, DASH, MEGA, and playlists, backed by built-in Rust MP4, WebM/EBML, and TS-to-MP4 muxers with zero FFmpeg, Python, or yt-dlp dependencies.
 - **Adaptive Multi-Segment Core:** 1–32 dynamic HTTP `Range` segments with work-stealing, direct-to-disk writes (no merge pause), and automatic stall recovery.
-- **Windows-Native Footprint & Update Security:** 5.5 MB per-user installer, automatic WebView2 idle memory trimming, an optional native Win32 progress window, full Arabic/RTL support, and 8-connection in-app updates verified with `minisign`.
+- **Windows-Native Footprint & Update Security:** 5.5 MB per-user installer, automatic WebView2 idle memory trimming, a lightweight native Win32 progress window (enabled by default) and WebView2 suspension on minimize, full Arabic/RTL support, and 8-connection in-app updates verified with `minisign`.
 
 ---
 
@@ -111,7 +111,7 @@ BarqBeam is built on a Tauri + React desktop shell powered by four dedicated sub
 
 <p align="center">
   <img src="screenshots/barqbeam-ram.png" alt="BarqBeam Memory Usage" width="840" /><br />
-  <sub><code>BarqBeam (5)</code> using <code>70.6 MB</code> total RAM across all 5 processes in Task Manager — even with a paused segmented download popup open (0.7% CPU). Closing the main window unloads WebView2 while downloads continue in the system tray.</sub>
+  <sub><code>BarqBeam</code> using only <code>7.0 MB</code> total RAM in Task Manager while actively downloading a 5-part file at <code>3.58 MB/s</code> with the lightweight native Win32 progress window open (1.4% CPU, zero WebView2 processes). Closing the main window unloads WebView2 completely while downloads continue in the system tray.</sub>
 </p>
 
 ---
@@ -120,7 +120,7 @@ BarqBeam is built on a Tauri + React desktop shell powered by four dedicated sub
 
 1. Download `BarqBeam_*_x64-setup.exe` from [Releases](https://github.com/qendral/barqbeam-releases/releases/latest) and run it. No admin rights are required.
 2. Follow the Welcome Guide on first launch to load the bundled extension in Chrome, Edge, Brave, or Firefox. Reopen it anytime from Settings → Extensions → Watch video guide.
-3. Prefer a walkthrough? [Watch the setup video on YouTube](https://youtu.be/tR4X2Kdfq98).
+3. Prefer a walkthrough? [Watch the setup video on YouTube](https://youtu.be/6rKEOtQPAIc).
 
 ---
 

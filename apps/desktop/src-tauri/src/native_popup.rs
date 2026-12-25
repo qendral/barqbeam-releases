@@ -221,8 +221,6 @@ extern "system" {
     fn GetDpiForWindow(hwnd: isize) -> u32;
     fn SetWindowTextW(hwnd: isize, text: *const u16) -> i32;
     fn IsWindow(hwnd: isize) -> i32;
-    fn GetWindowRect(hwnd: isize, rect: *mut RECT) -> i32;
-    fn SetWindowRgn(hwnd: isize, hrgn: isize, redraw: i32) -> i32;
 }
 
 #[link(name = "gdi32")]
@@ -236,7 +234,6 @@ extern "system" {
     fn CreateSolidBrush(color: u32) -> isize;
     fn CreatePen(style: i32, width: i32, color: u32) -> isize;
     fn RoundRect(hdc: isize, left: i32, top: i32, right: i32, bottom: i32, w: i32, h: i32) -> i32;
-    fn CreateRoundRectRgn(x1: i32, y1: i32, x2: i32, y2: i32, w: i32, h: i32) -> isize;
     fn SetBkMode(hdc: isize, mode: i32) -> i32;
     fn SetTextColor(hdc: isize, color: u32) -> u32;
     fn CreateFontW(
@@ -469,24 +466,11 @@ unsafe fn apply_rounded_window_corners(hwnd: isize, radius: i32) {
     apply_rounded_window_corners_impl(hwnd, radius, true);
 }
 
-unsafe fn apply_rounded_window_corners_impl(hwnd: isize, radius: i32, redraw: bool) {
-    // Windows 11 native antialiased corners (ignored on Windows 10)
+unsafe fn apply_rounded_window_corners_impl(hwnd: isize, _radius: i32, _redraw: bool) {
+    // Windows 11 native antialiased corners (ignored harmlessly on Windows 10 so DWM dark
+    // titlebar stays active instead of falling back to the legacy Classic grey frame).
     let pref = DWMWCP_ROUND;
-    let res = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &pref, 4);
-    if res != 0 {
-        // Windows 10 fallback: clip outer window frame to smooth rounded rect
-        let mut wr = RECT::default();
-        if GetWindowRect(hwnd, &mut wr) != 0 {
-            let ow = wr.right - wr.left;
-            let oh = wr.bottom - wr.top;
-            if ow > 0 && oh > 0 {
-                let rgn = CreateRoundRectRgn(0, 0, ow + 1, oh + 1, radius, radius);
-                if rgn != 0 {
-                    SetWindowRgn(hwnd, rgn, if redraw { 1 } else { 0 });
-                }
-            }
-        }
-    }
+    let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &pref, 4);
 }
 
 /// Apply native DWM rounded corners on Windows 11 ONLY for frameless WebView2 windows.

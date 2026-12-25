@@ -50,8 +50,9 @@ fn migrate_legacy_voltget_data(data_dir: &std::path::Path) {
 
 #[cfg(windows)]
 fn configure_webview2_flags() {
-    // Keep hardware GPU rendering enabled in-process for smooth 60 FPS UI while eliminating the standalone GPU process.
-    const WEBVIEW_FLAGS: &str = "--in-process-gpu --renderer-process-limit=1 --disable-background-networking --disable-component-update --disable-extensions";
+    // Use lightweight software 2D compositing so WebView2 Manager never loads a 130-200 MB
+    // hardware D3D11/ANGLE driver (which Windows cannot trim via SetProcessWorkingSetSize).
+    const WEBVIEW_FLAGS: &str = "--disable-gpu --disable-gpu-compositing --renderer-process-limit=1 --disable-background-networking --disable-component-update --disable-extensions";
     let existing = std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").unwrap_or_default();
     if !existing.contains("--renderer-process-limit=1") {
         let merged = if existing.trim().is_empty() {
@@ -322,6 +323,10 @@ pub fn run() {
                                 .label()
                                 .starts_with(window_manager::INTAKE_WINDOW_PREFIX))
                     {
+                        #[cfg(windows)]
+                        if window.label() == "main" {
+                            webview_memory::on_main_restored(window.app_handle());
+                        }
                         #[cfg(windows)]
                         if let Some(wv) = window.app_handle().get_webview_window(window.label()) {
                             native_popup::sync_webview_window_corners(&wv, 18.0, false);

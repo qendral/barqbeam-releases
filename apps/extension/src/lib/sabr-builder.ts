@@ -324,6 +324,22 @@ export function sabrMediaNeedsPoToken(media: DetectedMedia): boolean {
   return Boolean(spec && spec.client_name === 1 && !spec.po_token);
 }
 
+/** Returns true only when two SABR URLs belong to the exact same playback session (`ei` + `id`). */
+export function sameSabrSession(urlA?: string, urlB?: string): boolean {
+  if (!urlA || !urlB) return false;
+  try {
+    const a = new URL(urlA);
+    const b = new URL(urlB);
+    const eiA = a.searchParams.get('ei');
+    const eiB = b.searchParams.get('ei');
+    const idA = a.searchParams.get('id');
+    const idB = b.searchParams.get('id');
+    return Boolean(eiA && eiB && eiA === eiB && idA && idB && idA === idB);
+  } catch {
+    return false;
+  }
+}
+
 /** Update existing `barqbeam-sabr://` variants cleanly with a freshly sniffed PO Token / client meta. */
 export function attachPoTokenToMedia(
   media: DetectedMedia,
@@ -342,7 +358,7 @@ export function attachPoTokenToMedia(
     if (!allowPatch) return v;
     const updated: SabrStreamRequest = {
       ...spec,
-      ...(sabrUrl ? { sabr_url: sabrUrl } : {}),
+      ...(sabrUrl && sameSabrSession(spec.sabr_url, sabrUrl) ? { sabr_url: sabrUrl } : {}),
       ...(poToken ? { po_token: poToken } : {}),
       ...(clientName && spec.client_name === 1 ? { client_name: clientName } : {}),
       ...(clientVersion && spec.client_name === 1 ? { client_version: clientVersion } : {}),

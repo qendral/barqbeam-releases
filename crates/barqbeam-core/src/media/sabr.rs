@@ -1101,10 +1101,25 @@ pub async fn download_sabr_tracks(
 
         if let Some((etype, code)) = sabr_err {
             if total_bytes_dl == 0 {
-                return Err(BarqBeamError::ServerError {
-                    status: 400,
-                    message: format!("YouTube SABR error {} (code {})", etype, code),
-                });
+                if reload_count < 2
+                    && spec.video_id.is_some()
+                    && (etype.contains("malformed_config")
+                        || etype.contains("invalid")
+                        || code == 2)
+                {
+                    tracing::warn!(
+                        "[SABR] {} (code {}) — reloading fresh session for {:?}",
+                        etype,
+                        code,
+                        spec.video_id
+                    );
+                    reload_requested = true;
+                } else {
+                    return Err(BarqBeamError::ServerError {
+                        status: 400,
+                        message: format!("YouTube SABR error {} (code {})", etype, code),
+                    });
+                }
             }
         }
 

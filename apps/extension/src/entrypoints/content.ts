@@ -8,6 +8,7 @@ import type { MediaVariant } from '@/lib/media-types';
 import {
   buildSabrDetectedMedia,
   attachPoTokenToMedia,
+  sameSabrSession,
   type SabrPlayerPayload,
 } from '@/lib/sabr-builder';
 import type { DetectedMedia, MediaDownloadRequest, PlaylistInfo } from '@/lib/media-types';
@@ -958,6 +959,9 @@ export default defineContentScript({
 
     // SPA route transitions (e.g. YouTube)
     window.addEventListener('yt-navigate-finish', () => {
+      if (liveSabrToken) {
+        liveSabrToken = { ...liveSabrToken, sabrUrl: undefined };
+      }
       lastExtractedYtKey = '';
       currentYtMediaId = null;
       okEmbedExtracted = false;
@@ -1036,7 +1040,9 @@ export default defineContentScript({
         if (liveSabrToken?.poToken && !sabrPayload.poToken) {
           sabrPayload.poToken = liveSabrToken.poToken;
         }
-        if (liveSabrToken?.sabrUrl) sabrPayload.sabrUrl = liveSabrToken.sabrUrl;
+        if (liveSabrToken?.sabrUrl && sameSabrSession(sabrPayload.sabrUrl, liveSabrToken.sabrUrl)) {
+          sabrPayload.sabrUrl = liveSabrToken.sabrUrl;
+        }
         if (liveSabrToken?.clientName) sabrPayload.clientName = liveSabrToken.clientName;
         if (liveSabrToken?.clientVersion) sabrPayload.clientVersion = liveSabrToken.clientVersion;
 

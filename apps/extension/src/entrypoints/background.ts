@@ -1651,6 +1651,10 @@ export default defineBackground(() => {
         latestYtSession && Date.now() - latestYtSession.updatedAt < 2 * 3600_000
           ? latestYtSession
           : undefined;
+      const matchesVid =
+        !freshSession?.videoId ||
+        !sabrSpec.video_id ||
+        freshSession.videoId === sabrSpec.video_id;
       const freshToken = sabrSpec.po_token || freshSession?.poToken;
       const patchedVariants = req.media.variants.map((v) => {
         const spec = decodeSabrDescriptorUrl(v.url);
@@ -1672,7 +1676,7 @@ export default defineBackground(() => {
         freshSession?.clientName,
         freshSession?.clientVersion,
         ytCookies,
-        freshSession?.sabrUrl,
+        matchesVid ? freshSession?.sabrUrl : undefined,
       );
       return {
         ...req,

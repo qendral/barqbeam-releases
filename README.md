@@ -38,7 +38,7 @@
 
 <p align="center">
   <a href="#highlights">Highlights</a> ·
-  <a href="#architecture--origin">Architecture</a> ·
+  <a href="#architecture">Architecture</a> ·
   <a href="#barqbeam-vs-idm">Comparison</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#quick-start">Quick Start</a> ·
@@ -47,7 +47,7 @@
 </p>
 
 <p align="center">
-  <img src="screenshots/voltget-home.png" alt="BarqBeam Main Interface" width="900" />
+  <img src="screenshots/barqbeam-home.png" alt="BarqBeam Main Interface" width="900" />
 </p>
 
 > New in [v1.2.0](https://github.com/qendral/barqbeam-releases/releases/tag/v1.2.0): Complete visual refresh with Solar Icons, a new 2-column New Download composer, Bento Settings cards, 10 new zero-bloat features (MediaFire/Pixeldrain/GoFile, SoundCloud, Vimeo, YouTube `.SRT`/`.VTT` subtitles, SHA-256/MD5 verifier, disk space indicator, keep PC awake, optional clipboard monitor, auto-subfolder by domain, retry failed & export URL list), plus window drag/flicker and idle RAM fixes. Open source under the [MIT License](LICENSE).
@@ -73,14 +73,14 @@
 
 ---
 
-## Architecture & Origin
+## Architecture
 
-BarqBeam originated as a fork of [DLMan](https://github.com/novincode/dlman) (Novin Code, MIT License), retaining its clean Tauri + React foundation while concentrating engineering work on four dedicated subsystems:
+BarqBeam is built on a Tauri + React desktop shell powered by four dedicated subsystems:
 
 - **Universal Highest-Quality Capture (MV3 Extension):** Early page hooks and stream sniffing across web players (YouTube, Reels/social feeds, embedded HTML5, HLS, and DASH players) to capture the highest available resolution and bitrate on any site — up to 4K/8K, never capped to low-res progressive streams — with automatic split video+audio pairing, HLS/playlist detection, a floating on-player quality/size picker, active cookie/header forwarding, and highlighted-text link extraction.
 - **Pure-Rust Media & Muxing Stack:** Native YouTube (SABR + automatic expired-link refresh on resume), HLS with AES-128 decryption, DASH, MEGA, and playlists, backed by built-in Rust MP4, WebM/EBML, and TS-to-MP4 muxers with zero FFmpeg, Python, or yt-dlp dependencies.
 - **Adaptive Multi-Segment Core:** 1–32 dynamic HTTP `Range` segments with work-stealing, direct-to-disk writes (no merge pause), and automatic stall recovery.
-- **Windows-Native Footprint & Update Security:** 5.46 MB per-user installer, automatic WebView2 idle memory trimming (~6–12 MB idle), an optional native Win32 progress window, full Arabic/RTL support, and 8-connection in-app updates verified with `minisign`.
+- **Windows-Native Footprint & Update Security:** 5.5 MB per-user installer, automatic WebView2 idle memory trimming, an optional native Win32 progress window, full Arabic/RTL support, and 8-connection in-app updates verified with `minisign`.
 
 ---
 
@@ -104,13 +104,13 @@ BarqBeam originated as a fork of [DLMan](https://github.com/novincode/dlman) (No
 
 | YouTube Watch (14 qualities + New Download) | YouTube Home (18 qualities) |
 | :---: | :---: |
-| ![BarqBeam YouTube Watch Overlay](screenshots/voltget-youtube-watch.jpg) | ![BarqBeam YouTube Home Pill](screenshots/voltget-youtube-home.jpg) |
+| ![BarqBeam YouTube Watch Overlay](screenshots/barqbeam-youtube-watch.jpg) | ![BarqBeam YouTube Home Pill](screenshots/barqbeam-youtube-home.jpg) |
 | Pick MP4 or WebM qualities and file sizes directly on the player and in the New Download composer. | Compact floating pill and quality list on the YouTube home feed. |
 
 ### Memory Usage in Task Manager
 
 <p align="center">
-  <img src="screenshots/voltget-ram.png" alt="BarqBeam Memory Usage" width="840" /><br />
+  <img src="screenshots/barqbeam-ram.png" alt="BarqBeam Memory Usage" width="840" /><br />
   <sub><code>BarqBeam (5)</code> using <code>70.6 MB</code> total RAM across all 5 processes in Task Manager — even with a paused segmented download popup open (0.7% CPU). Closing the main window unloads WebView2 while downloads continue in the system tray.</sub>
 </p>
 

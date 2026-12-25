@@ -237,6 +237,21 @@ function AppContent() {
     return () => window.removeEventListener("paste", handlePaste);
   }, []);
 
+  // Refresh displayed progress when returning focus to main while a download is active
+  // (backend skips high-frequency progress floods to unfocused/minimized "main").
+  useEffect(() => {
+    if (!isTauri() || !hasActiveDownloading) return;
+    const onFocus = () => {
+      invoke<import('@/types').Download[]>('get_downloads')
+        .then((list) => {
+          useDownloadStore.getState().setDownloads(list);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [hasActiveDownloading]);
+
   // Keep PC awake while downloads are actively transferring (optional setting)
   useEffect(() => {
     if (!isTauri()) return;

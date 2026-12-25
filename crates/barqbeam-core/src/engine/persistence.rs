@@ -94,7 +94,7 @@ impl DownloadDatabase {
                 language TEXT NOT NULL DEFAULT 'en',
                 font TEXT,
                 temp_storage TEXT,
-                native_progress_popup INTEGER NOT NULL DEFAULT 0
+                native_progress_popup INTEGER NOT NULL DEFAULT 1
             );
             
             CREATE TABLE IF NOT EXISTS site_credentials (
@@ -148,8 +148,8 @@ impl DownloadDatabase {
             .await
             .ok();
 
-        // Migration: Add optional Win32 lightweight progress popup toggle (defaults to false)
-        sqlx::query("ALTER TABLE settings ADD COLUMN native_progress_popup INTEGER NOT NULL DEFAULT 0")
+        // Migration: Add lightweight Win32 progress popup toggle (defaults to true)
+        sqlx::query("ALTER TABLE settings ADD COLUMN native_progress_popup INTEGER NOT NULL DEFAULT 1")
             .execute(pool)
             .await
             .ok();
@@ -615,7 +615,7 @@ impl DownloadDatabase {
                     minimize_to_tray: row.get::<i64, _>("minimize_to_tray") != 0,
                     native_progress_popup: row
                         .try_get::<i64, _>("native_progress_popup")
-                        .unwrap_or(0)
+                        .unwrap_or(1)
                         != 0,
                     keep_awake_while_downloading: row
                         .try_get::<i64, _>("keep_awake_while_downloading")

@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
@@ -234,7 +234,22 @@ impl AppState {
                                 }
                             };
                             
-                            if let Err(e) = app_handle.emit(event_name, payload) {
+                            let is_high_freq = matches!(
+                                event_name,
+                                "download-progress" | "segment-progress"
+                            );
+                            if is_high_freq {
+                                for (label, win) in app_handle.webview_windows() {
+                                    if label == "main" {
+                                        let minimized = win.is_minimized().unwrap_or(false);
+                                        let focused = win.is_focused().unwrap_or(false);
+                                        if minimized || !focused {
+                                            continue;
+                                        }
+                                    }
+                                    let _ = app_handle.emit_to(label.as_str(), event_name, payload.clone());
+                                }
+                            } else if let Err(e) = app_handle.emit(event_name, payload) {
                                 tracing::warn!("Failed to emit event {}: {}", event_name, e);
                             }
                         }

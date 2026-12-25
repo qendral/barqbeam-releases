@@ -30,7 +30,7 @@ const defaultSettings: Settings = {
   theme: "system",
   dev_mode: false,
   minimize_to_tray: true,
-  native_progress_popup: false,
+  native_progress_popup: true,
   keep_awake_while_downloading: false,
   clipboard_monitor: false,
   auto_subfolder_by_domain: false,

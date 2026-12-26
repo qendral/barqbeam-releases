@@ -51,7 +51,7 @@
   <img src="screenshots/barqbeam-home.png" alt="BarqBeam Main Interface" width="900" />
 </p>
 
-> New in [v1.2.0](https://github.com/qendral/barqbeam-releases/releases/tag/v1.2.0): Complete visual refresh with Solar Icons, a new 2-column New Download composer, Bento Settings cards, 10 new zero-bloat features (MediaFire/Pixeldrain/GoFile, SoundCloud, Vimeo, YouTube `.SRT`/`.VTT` subtitles, SHA-256/MD5 verifier, disk space indicator, keep PC awake, optional clipboard monitor, auto-subfolder by domain, retry failed & export URL list), plus window drag/flicker and idle RAM fixes. Open source under the [MIT License](LICENSE).
+> New in [v1.2.1](https://github.com/qendral/barqbeam-releases/releases/tag/v1.2.1): Hotfix for the Windows crash when starting a download from the standalone intake popup (upgraded Tauri 2.13.1 / wry 0.58.2 `RemoveWindowSubclass` fix, removed duplicate popup close, and deferred Win32 `WM_CLOSE`). Builds on v1.2.0's Solar Icons UI refresh, 2-column composer, Bento Settings cards, and 10 zero-bloat features. Open source under the [MIT License](LICENSE).
 
 ---
 

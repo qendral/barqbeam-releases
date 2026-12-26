@@ -51,7 +51,7 @@
   <img src="screenshots/barqbeam-home.png" alt="BarqBeam Main Interface" width="900" />
 </p>
 
-> New in [v1.2.1](https://github.com/qendral/barqbeam-releases/releases/tag/v1.2.1): Hotfix for the Windows crash when starting a download from the standalone intake popup (upgraded Tauri 2.13.1 / wry 0.58.2 `RemoveWindowSubclass` fix, removed duplicate popup close, and deferred Win32 `WM_CLOSE`). Builds on v1.2.0's Solar Icons UI refresh, 2-column composer, Bento Settings cards, and 10 zero-bloat features. Open source under the [MIT License](LICENSE).
+> New in [v1.3.0](https://github.com/qendral/barqbeam-releases/releases/tag/v1.3.0): Built-in pure-Rust BitTorrent support (`magnet:` links, local `.torrent` file picker/drag-and-drop, HTTP `.torrent` URLs, selective file download, lazy DHT startup with zero idle overhead, and auto-stop seeding on completion) built on `v1.2.1`'s stability fixes. Open source under the [MIT License](LICENSE).
 
 ---
 

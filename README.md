@@ -20,8 +20,8 @@
   <sub><i>Total Downloads</i></sub><br /><br />
   <img src="screenshots/badges/v2/platform.svg" alt="Windows 10/11 (x64)" /><br />
   <sub><i>Windows 10/11 x64</i></sub><br /><br />
-  <img src="screenshots/badges/v6/installer.svg" alt="5.5 MB Installer" /><br />
-  <sub><i>5.5 MB Installer</i></sub><br /><br />
+  <img src="screenshots/badges/v6/installer.svg" alt="6.4 MB Installer" /><br />
+  <sub><i>6.4 MB Installer</i></sub><br /><br />
   <img src="screenshots/badges/v2/engine.svg" alt="Rust + Tauri v2" /><br />
   <sub><i>Rust + Tauri v2</i></sub>
 </p>
@@ -51,14 +51,16 @@
   <img src="screenshots/barqbeam-home.png" alt="BarqBeam Main Interface" width="900" />
 </p>
 
-> New in [v1.3.0](https://github.com/qendral/barqbeam-releases/releases/tag/v1.3.0): Built-in pure-Rust BitTorrent support (`magnet:` links, local `.torrent` file picker/drag-and-drop, HTTP `.torrent` URLs, selective file download, lazy DHT startup with zero idle overhead, and auto-stop seeding on completion) built on `v1.2.1`'s stability fixes. Open source under the [MIT License](LICENSE).
+> New in [v1.4.0](https://github.com/qendral/barqbeam-releases/releases/tag/v1.4.0): Smart ZIP Peek (browse & extract individual files from remote ZIP archives over HTTP Range), Alarm-Clock Smart Clip picker with parallel ranged downloads and A/V/subtitle sync, multi-language YouTube dubbed audio tracks (`VISIONOS 1.02`), embedded `tx3g` subtitles + matching `.srt` sidecars for Windows 11 Media Player, localhost bridge token & `If-Range` hardening, native Win32 clipboard reader, Open File/Folder & updater auto-relaunch fixes, and BitTorrent completion fixes (built on `v1.3.0`'s pure-Rust BitTorrent engine). Open source under the [MIT License](LICENSE).
 
 ---
 
 ## Highlights
 
 - Split downloads across 1 to 32 HTTP `Range` segments. Idle workers take remaining bytes from slower ones, and stalled connections retry after 12s. Each worker writes straight to disk, with no merge pause at the end.
-- Save media from YouTube (SABR, MP4 and WebM up to 4K/8K + `.SRT`/`.VTT` subtitles), Vimeo, SoundCloud, HLS with AES-128 decryption, DASH, MEGA, and playlists. Direct host resolvers handle MediaFire, Pixeldrain, and GoFile automatically. Built-in Rust muxers handle MP4, WebM/EBML, and TS-to-MP4 output without FFmpeg or yt-dlp.
+- Save media from YouTube (MP4 and WebM up to 4K/8K, multi-language dubbed audio, Smart Clip range trimming downloaded in parallel, and embedded `tx3g` + synced `.srt` / `.vtt` subtitles), Vimeo, SoundCloud, HLS with AES-128 decryption, DASH, MEGA, and playlists. Direct host resolvers handle MediaFire, Pixeldrain, and GoFile automatically. Built-in Rust muxers handle MP4, WebM/EBML, and TS-to-MP4 output without FFmpeg or yt-dlp.
+- Download `magnet:` links and `.torrent` files with the built-in pure-Rust BitTorrent engine (`librqbit`) featuring selective file download, lazy DHT startup (zero idle overhead), and auto-stop seeding on completion.
+- Peek inside remote `.zip` archives over HTTP `Range` (`Smart ZIP Peek`) to browse contents and extract only the files you need (Zip64 + Zip Slip sanitization).
 - Verify downloaded files with streaming `SHA-256` / `MD5` checksums, check live free disk space before downloading, keep Windows awake while transferring, optionally monitor your clipboard or group downloads by domain subfolder, retry all failed items, and export your URL list to `.txt`.
 - Refresh an expired URL with updated cookies and headers, then resume your download from the last saved byte.
 - Forward active browser cookies and store Basic Auth logins for protected sites.
@@ -66,7 +68,7 @@
 - Toggle the extension per site when you prefer your browser's own downloader.
 - Paste or drag web selections that hide addresses behind link text; BarqBeam pulls out the real URLs for you.
 - Open Details to inspect a live segmented progress bar and per-segment status table.
-- Download with a 5.5 MB installer and a ~10 MB Rust core in Task Manager. Close the window to unload WebView2 while downloads continue in the system tray.
+- Download with a 6.4 MB installer and a ~10 MB Rust core in Task Manager. Close the window to unload WebView2 while downloads continue in the system tray.
 - Check for updates at startup, confirm before downloading, and install inside the app. Updates fetch across 8 connections and pass `minisign` verification before launch.
 - Run shutdown, sleep, hibernate, or a custom command when a queue finishes. Wake BarqBeam silently in the background when links arrive.
 - Detect filenames from HTTP headers and MIME types, move finished files, and export or import your download list.
@@ -81,7 +83,7 @@ BarqBeam is built on a Tauri + React desktop shell powered by four dedicated sub
 - **Universal Highest-Quality Capture (MV3 Extension):** Early page hooks and stream sniffing across web players (YouTube, Reels/social feeds, embedded HTML5, HLS, and DASH players) to capture the highest available resolution and bitrate on any site — up to 4K/8K, never capped to low-res progressive streams — with automatic split video+audio pairing, HLS/playlist detection, a floating on-player quality/size picker, active cookie/header forwarding, and highlighted-text link extraction.
 - **Pure-Rust Media & Muxing Stack:** Native YouTube (SABR + automatic expired-link refresh on resume), HLS with AES-128 decryption, DASH, MEGA, and playlists, backed by built-in Rust MP4, WebM/EBML, and TS-to-MP4 muxers with zero FFmpeg, Python, or yt-dlp dependencies.
 - **Adaptive Multi-Segment Core:** 1–32 dynamic HTTP `Range` segments with work-stealing, direct-to-disk writes (no merge pause), and automatic stall recovery.
-- **Windows-Native Footprint & Update Security:** 5.5 MB per-user installer, automatic WebView2 idle memory trimming, a lightweight native Win32 progress window (enabled by default) and WebView2 suspension on minimize, full Arabic/RTL support, and 8-connection in-app updates verified with `minisign`.
+- **Windows-Native Footprint & Update Security:** 6.4 MB per-user installer, automatic WebView2 idle memory trimming, a lightweight native Win32 progress window (enabled by default) and WebView2 suspension on minimize, authenticated localhost extension bridge (`Host`/`Origin` + pairing token), `If-Range` ETag/Last-Modified pinning, full Arabic/RTL support, and 8-connection in-app updates verified with `minisign` (auto-relaunch after install).
 
 ---
 
@@ -90,7 +92,7 @@ BarqBeam is built on a Tauri + React desktop shell powered by four dedicated sub
 | Feature | BarqBeam | IDM | Typical Electron Managers |
 | :--- | :---: | :---: | :---: |
 | Price and ads | Free, no ads, no trial | Paid after 30-day trial | Varies |
-| Installer size | 5.5 MB | ~12 MB | 80 to 150 MB |
+| Installer size | 6.4 MB | ~12 MB | 80 to 150 MB |
 | Core engine | Native Rust, tray-first | Native C++ | Node / Chromium |
 | Parallel segments | 1 to 32, work-stealing | Up to 32 | Varies |
 | YouTube / HLS / DASH muxing | Built-in, no FFmpeg | Basic browser capture | Usually needs yt-dlp + FFmpeg |
@@ -135,7 +137,7 @@ BarqBeam is built on a Tauri + React desktop shell powered by four dedicated sub
 | Item | Details |
 | :--- | :--- |
 | Supported OS | Windows 10 / 11 (x64). WebView2 installs automatically if missing. |
-| Installer size | ~5.5 MB per-user NSIS setup, no admin rights required. |
+| Installer size | ~6.4 MB per-user NSIS setup, no admin rights required. |
 | Update integrity | Every release ships with a `.sig` file verified via `minisign` against the bundled public key before launch. |
 | License | Open source under the [MIT License](LICENSE). |
 | Data and privacy | No ads, no accounts, and no telemetry. Downloads and settings stay locally in SQLite. |

@@ -181,9 +181,18 @@ pub fn run() {
             app.listen("deep-link://new-url", move |event| {
                 let urls = event.payload();
                 for url in urls.lines() {
-                    let path_opt = url
+                    let trimmed = url.trim();
+                    if trimmed.to_ascii_lowercase().starts_with("magnet:?") {
+                        if let Some(state) = app_handle.try_state::<AppState>() {
+                            let _ = state
+                                .window_manager
+                                .show_add_download_popup(&app_handle, Some(trimmed.to_string()));
+                        }
+                        continue;
+                    }
+                    let path_opt = trimmed
                         .strip_prefix("barqbeam://")
-                        .or_else(|| url.strip_prefix("voltget://"));
+                        .or_else(|| trimmed.strip_prefix("voltget://"));
                     if let Some(path) = path_opt {
                         // Parse URL to extract action
                         if path.starts_with("add-download") {
@@ -225,6 +234,8 @@ pub fn run() {
             commands::update_download,
             commands::get_downloads,
             commands::probe_links,
+            commands::probe_torrent,
+            commands::start_torrent_download,
             commands::start_media_download,
             commands::resolve_media_url,
             commands::probe_playlist,
@@ -277,6 +288,9 @@ pub fn run() {
             commands::resolve_hoster_url,
             commands::list_video_subtitles,
             commands::download_subtitle,
+            commands::read_clipboard_text,
+            commands::probe_remote_zip,
+            commands::start_zip_peek_download,
             fast_updater::fast_install_update,
         ])
         .on_window_event(|window, event| {

@@ -48,3 +48,15 @@ async-trait = "0.1"
 
 # XML parsing (for DASH MPD)
 quick-xml = "0.36"
+
+# Pure-Rust BitTorrent engine (no C++/libtorrent/external binaries)
+# Use Windows Schannel/CryptoAPI (via reqwest native-tls + sha1-crypto-hash) instead of
+# librqbit/default-tls so aws-lc-sys (which requires CMake/NASM on Windows) is not pulled in.
+librqbit = { version = "9.1.0", default-features = false }
+librqbit-core = { version = "9.1.0", default-features = false, features = ["sha1-crypto-hash"] }
+librqbit-sha1-wrapper = { version = "9.1.0", default-features = false, features = ["sha1-crypto-hash"] }
+reqwest_bt = { package = "reqwest", version = "0.13", default-features = false, features = ["native-tls", "charset", "http2", "system-proxy"] }
+bytes = "1"
+base64 = "0.22"
+flate2 = "1"
+crc32fast = "1"

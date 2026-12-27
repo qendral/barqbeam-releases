@@ -13,8 +13,9 @@ import { parseUrls } from '@/lib/utils';
 // (XML namespaces, schema declarations, etc.).
 const JUNK_MARKERS = ['w3.org/', 'xmlns', 'schema.org'];
 
-function isHttpUrl(value: string): boolean {
-  return value.startsWith('http://') || value.startsWith('https://');
+function isDownloadableUrl(value: string): boolean {
+  const lower = value.toLowerCase();
+  return lower.startsWith('http://') || lower.startsWith('https://') || lower.startsWith('magnet:?');
 }
 
 /** De-dupe while preserving order and drop non-downloadable/junk URLs. */
@@ -23,7 +24,7 @@ export function cleanUrls(urls: string[]): string[] {
   const out: string[] = [];
   for (const raw of urls) {
     const url = raw.trim();
-    if (!url || !isHttpUrl(url)) continue;
+    if (!url || !isDownloadableUrl(url)) continue;
     if (JUNK_MARKERS.some((marker) => url.includes(marker))) continue;
     if (seen.has(url)) continue;
     seen.add(url);
@@ -77,11 +78,11 @@ export function extractUrlsFromDataTransfer(dt: DataTransfer | null): string[] {
       // the first absolute anchor in the fragment.
       const base =
         doc.querySelector('base[href]')?.getAttribute('href') ||
-        uriListLines.find(isHttpUrl) ||
-        anchors.find(isHttpUrl);
+        uriListLines.find(isDownloadableUrl) ||
+        anchors.find(isDownloadableUrl);
 
       for (const href of anchors) {
-        if (isHttpUrl(href)) {
+        if (isDownloadableUrl(href)) {
           urls.push(href);
         } else if (base) {
           try {

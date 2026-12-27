@@ -2,7 +2,7 @@
 //! ending in Pure-Rust Zero-FFmpeg container muxing (`crate::media::muxer`).
 
 use crate::error::BarqBeamError;
-use crate::media::{muxer, MediaResolver, MediaSegmentSpec};
+use crate::media::{muxer, ClipRange, MediaResolver, MediaSegmentSpec};
 use barqbeam_types::{CoreEvent, MediaProtocol, MediaVariant, Segment};
 use futures::StreamExt;
 use std::collections::{HashMap, HashSet};
@@ -18,8 +18,8 @@ const DIRECT_CHUNK_SIZE: u64 = 4 * 1024 * 1024; // 4 MiB chunks bypass YouTube C
 const DIRECT_STREAM_WRITE_BUF: usize = 128 * 1024; // 128 KB streaming buffer per worker (32x less RAM than 4 MiB buffering)
 const DIRECT_MIN_RANGE_SIZE: u64 = 1_048_576;
 
-/// Persisted sidecar metadata for direct (including dual-track YouTube) media jobs
-/// so Pause -> Resume / Retry never drops the companion audio track or loses progress.
+/// Persisted sidecar metadata for direct/streaming/clipped media jobs
+/// so Pause -> Resume / Retry preserves companion tracks, quality, clip range, and audio-only mode.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct MediaJob {
     pub protocol: String,
@@ -27,6 +27,18 @@ pub struct MediaJob {
     pub audio_url: Option<String>,
     pub page_url: Option<String>,
     pub headers: Option<HashMap<String, String>>,
+    #[serde(default)]
+    pub variant_index: Option<usize>,
+    #[serde(default)]
+    pub clip_start_sec: Option<f64>,
+    #[serde(default)]
+    pub clip_end_sec: Option<f64>,
+    #[serde(default)]
+    pub audio_only: bool,
+    #[serde(default)]
+    pub subtitle_url: Option<String>,
+    #[serde(default)]
+    pub subtitle_lang: Option<String>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -160,6 +172,7 @@ fn compute_track_lanes(ranges: &[(u64, u64)], max_lanes: usize) -> Vec<(u64, u64
 
 struct TrackPlan {
     total: u64,
+    chunk_size: u64,
     ranges: Vec<(u64, u64)>,
     done: HashSet<usize>,
     lane_count: usize,
@@ -188,11 +201,34 @@ impl TrackPlan {
             .collect();
         Self {
             total,
+            chunk_size: DIRECT_CHUNK_SIZE,
             ranges,
             done,
             lane_count,
             lane_downloaded,
             lane_complete,
+        }
+    }
+
+    fn for_subrange(total: u64, max_lanes: usize) -> Self {
+        let lanes = max_lanes.max(1);
+        let eff_chunk = if total >= 512 * 1024 {
+            total
+                .div_ceil(lanes as u64)
+                .clamp(512 * 1024, DIRECT_CHUNK_SIZE)
+        } else {
+            total.max(1)
+        };
+        let ranges = build_chunk_ranges(total, eff_chunk);
+        let lane_count = ranges.len().min(lanes).max(1);
+        Self {
+            total,
+            chunk_size: eff_chunk,
+            ranges,
+            done: HashSet::new(),
+            lane_count,
+            lane_downloaded: vec![0u64; lane_count],
+            lane_complete: vec![false; lane_count],
         }
     }
 
@@ -404,6 +440,7 @@ fn pick_direct_variant_for_sabr<'a>(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments)]
 async fn download_direct_pair_or_single(
     core: &crate::BarqBeamCore,
     download_id: Uuid,
@@ -413,16 +450,34 @@ async fn download_direct_pair_or_single(
     cur_v_url: &str,
     cur_a_url: Option<&str>,
     cur_headers: &[(String, String)],
+    clip: Option<ClipRange>,
+    audio_only: bool,
+    subtitle: Option<&muxer::EmbeddedSubtitle>,
     shared_bytes: &Arc<AtomicU64>,
     total_bytes: &Arc<AtomicU64>,
     cancel_token: &AtomicBool,
 ) -> Result<(PathBuf, u64), BarqBeamError> {
-    let v_raw = if cur_a_url.is_some() {
+    // When audio-only is active on a dual-track URL pair, fetch only the audio URL.
+    let (eff_v_url, eff_a_url): (&str, Option<&str>) = if audio_only {
+        if let Some(a_url) = cur_a_url {
+            (a_url, None)
+        } else {
+            (cur_v_url, None)
+        }
+    } else {
+        (cur_v_url, cur_a_url)
+    };
+
+    let needs_remux = eff_a_url.is_some()
+        || clip.is_some()
+        || audio_only
+        || (subtitle.is_some() && !audio_only);
+    let v_raw = if needs_remux {
         work_dir.join("video_track.bin")
     } else {
         desired_out_path.to_path_buf()
     };
-    let a_raw = cur_a_url.map(|_| work_dir.join("audio_track.bin"));
+    let a_raw = eff_a_url.map(|_| work_dir.join("audio_track.bin"));
 
     let max_workers = core
         .get_settings()
@@ -431,10 +486,549 @@ async fn download_direct_pair_or_single(
         .clamp(1, 32) as usize;
     let adaptive = Arc::new(crate::engine::AdaptiveConcurrency::new(max_workers));
 
+    // Fast remote byte-range Smart Clip (`sidx` subsegments or `moov` sample slice)
+    // downloaded in parallel across multiple HTTP Range segments with live UI segment reporting.
+    if let Some(c) = clip {
+        if let (Some(a_url), Some(ref ap_path)) = (eff_a_url, &a_raw) {
+            let a_probe_clip = ClipRange {
+                start_sec: (c.start_sec - 15.0).max(0.0),
+                end_sec: c.end_sec,
+            };
+            let (v_probe, a_probe) = tokio::try_join!(
+                crate::media::clip::probe_ranged_mp4_clip(
+                    client,
+                    eff_v_url,
+                    cur_headers,
+                    c,
+                    false,
+                    false,
+                ),
+                crate::media::clip::probe_ranged_mp4_clip(
+                    client,
+                    a_url,
+                    cur_headers,
+                    a_probe_clip,
+                    true,
+                    false,
+                ),
+            )?;
+
+            let v_sidx = match v_probe {
+                crate::media::clip::RangedClipPlan::Sidx(sp) => Some(sp),
+                _ => None,
+            };
+            let a_sidx = match a_probe {
+                crate::media::clip::RangedClipPlan::Sidx(sp) => Some(sp),
+                _ => None,
+            };
+            // Guarantee audio covers back to the video keyframe boundary so A/V and subtitles stay in sync.
+            let a_sidx = match (&v_sidx, a_sidx) {
+                (Some(v_sp), Some(a_sp)) if a_sp.base_sec > v_sp.base_sec + 0.05 => {
+                    let exact_clip = ClipRange {
+                        start_sec: v_sp.base_sec,
+                        end_sec: c.end_sec,
+                    };
+                    match crate::media::clip::probe_ranged_mp4_clip(
+                        client,
+                        a_url,
+                        cur_headers,
+                        exact_clip,
+                        true,
+                        false,
+                    )
+                    .await?
+                    {
+                        crate::media::clip::RangedClipPlan::Sidx(sp) => Some(sp),
+                        _ => Some(a_sp),
+                    }
+                }
+                (_, other) => other,
+            };
+
+            if v_sidx.is_some() || a_sidx.is_some() {
+                let (v_plan, v_remote_off, v_file_off, v_preserve, v_base, v_fallback_sz) =
+                    if let Some(sp) = v_sidx {
+                        let len = sp.dl_end - sp.dl_start + 1;
+                        let init_len = sp.init_bytes.len() as u64;
+                        tokio::fs::write(&v_raw, &sp.init_bytes).await?;
+                        (
+                            Some(TrackPlan::for_subrange(len, max_workers)),
+                            sp.dl_start,
+                            init_len,
+                            true,
+                            sp.base_sec,
+                            None,
+                        )
+                    } else {
+                        let sz = probe_track_range_size(client, eff_v_url, cur_headers).await?;
+                        let plan = sz
+                            .filter(|&s| s >= DIRECT_MIN_RANGE_SIZE)
+                            .map(|s| TrackPlan::from_disk(&v_raw, s, max_workers));
+                        (plan, 0, 0, false, 0.0, sz)
+                    };
+
+                let (a_plan, a_remote_off, a_file_off, a_preserve, a_base, a_fallback_sz) =
+                    if let Some(sp) = a_sidx {
+                        let len = sp.dl_end - sp.dl_start + 1;
+                        let a_lanes = if len >= 8 * 1024 * 1024 { 2 } else { 1 };
+                        let init_len = sp.init_bytes.len() as u64;
+                        tokio::fs::write(ap_path, &sp.init_bytes).await?;
+                        (
+                            Some(TrackPlan::for_subrange(len, a_lanes)),
+                            sp.dl_start,
+                            init_len,
+                            true,
+                            sp.base_sec,
+                            None,
+                        )
+                    } else {
+                        let sz = probe_track_range_size(client, a_url, cur_headers).await?;
+                        let plan = sz
+                            .filter(|&s| s >= DIRECT_MIN_RANGE_SIZE)
+                            .map(|s| TrackPlan::from_disk(ap_path, s, 1));
+                        (plan, 0, 0, false, 0.0, sz)
+                    };
+
+                let mut segments: Vec<Segment> = Vec::new();
+                let mut lane_atomics: Vec<Arc<AtomicU64>> = Vec::new();
+
+                let v_offset = if let Some(ref vp) = v_plan {
+                    let v_lanes = compute_track_lanes(&vp.ranges, vp.lane_count);
+                    for (i, &(s, e)) in v_lanes.iter().enumerate() {
+                        let done_b = vp.lane_downloaded.get(i).copied().unwrap_or(0);
+                        let comp = vp.lane_complete.get(i).copied().unwrap_or(false);
+                        segments.push(Segment {
+                            index: i as u32,
+                            start: s,
+                            end: e,
+                            downloaded: done_b,
+                            complete: comp,
+                        });
+                        lane_atomics.push(Arc::new(AtomicU64::new(done_b)));
+                    }
+                    vp.total
+                } else {
+                    0
+                };
+
+                let a_lane_idx = segments.len();
+                if let Some(ref ap) = a_plan {
+                    let a_lanes = compute_track_lanes(&ap.ranges, ap.lane_count);
+                    for (i, &(s, e)) in a_lanes.iter().enumerate() {
+                        let done_b = ap.lane_downloaded.get(i).copied().unwrap_or(0);
+                        let comp = ap.lane_complete.get(i).copied().unwrap_or(false);
+                        segments.push(Segment {
+                            index: (a_lane_idx + i) as u32,
+                            start: v_offset + s,
+                            end: v_offset + e,
+                            downloaded: done_b,
+                            complete: comp,
+                        });
+                        lane_atomics.push(Arc::new(AtomicU64::new(done_b)));
+                    }
+                }
+
+                let known_total = match (&v_plan, &a_plan) {
+                    (Some(vp), Some(ap)) => Some(vp.total + ap.total),
+                    (Some(vp), None) => a_fallback_sz.map(|s| vp.total + s).or(Some(vp.total)),
+                    (None, Some(ap)) => v_fallback_sz.map(|s| s + ap.total).or(Some(ap.total)),
+                    (None, None) => None,
+                };
+                let base_downloaded: u64 =
+                    lane_atomics.iter().map(|a| a.load(Ordering::Relaxed)).sum();
+                if let Some(kt) = known_total {
+                    total_bytes.store(kt, Ordering::Relaxed);
+                }
+                shared_bytes.store(base_downloaded, Ordering::Relaxed);
+
+                if !segments.is_empty() {
+                    if let Ok(Some(mut dl)) =
+                        core.download_manager.db().load_download(download_id).await
+                    {
+                        dl.size = known_total.or(dl.size);
+                        dl.downloaded = base_downloaded;
+                        dl.supports_range = true;
+                        dl.segments = segments.clone();
+                        let _ = core.download_manager.db().upsert_download(&dl).await;
+                        core.emit(CoreEvent::DownloadUpdated { download: dl });
+                    }
+                    core.emit(CoreEvent::DownloadProgress {
+                        id: download_id,
+                        downloaded: base_downloaded,
+                        total: known_total,
+                        speed: 0,
+                        eta: None,
+                    });
+                }
+
+                let stop_reporter = Arc::new(AtomicBool::new(false));
+                let reporter = (!lane_atomics.is_empty()).then(|| {
+                    spawn_direct_progress_reporter(
+                        core.clone(),
+                        download_id,
+                        lane_atomics.clone(),
+                        known_total,
+                        base_downloaded,
+                        stop_reporter.clone(),
+                    )
+                });
+
+                let v_lane_atomics: Vec<Arc<AtomicU64>> = lane_atomics[..a_lane_idx].to_vec();
+                let a_lane_atomics: Vec<Arc<AtomicU64>> = lane_atomics[a_lane_idx..].to_vec();
+
+                let transfer_res: Result<(), BarqBeamError> = async {
+                    let v_fut = async {
+                        if let Some(vp) = v_plan {
+                            download_range_slice_parallel(
+                                core,
+                                download_id,
+                                client,
+                                eff_v_url,
+                                &v_raw,
+                                vp,
+                                0,
+                                &v_lane_atomics,
+                                adaptive.clone(),
+                                cur_headers,
+                                cancel_token,
+                                v_remote_off,
+                                v_file_off,
+                                v_preserve,
+                            )
+                            .await
+                            .map(|_| ())
+                        } else {
+                            download_single_track_file(
+                                core,
+                                download_id,
+                                client,
+                                eff_v_url,
+                                &v_raw,
+                                cur_headers,
+                                shared_bytes,
+                                total_bytes,
+                                cancel_token,
+                            )
+                            .await
+                            .map(|_| ())
+                        }
+                    };
+                    let a_fut = async {
+                        if let Some(ap) = a_plan {
+                            download_range_slice_parallel(
+                                core,
+                                download_id,
+                                client,
+                                a_url,
+                                ap_path,
+                                ap,
+                                a_lane_idx as u32,
+                                &a_lane_atomics,
+                                adaptive.clone(),
+                                cur_headers,
+                                cancel_token,
+                                a_remote_off,
+                                a_file_off,
+                                a_preserve,
+                            )
+                            .await
+                            .map(|_| ())
+                        } else {
+                            download_single_track_file(
+                                core,
+                                download_id,
+                                client,
+                                a_url,
+                                ap_path,
+                                cur_headers,
+                                shared_bytes,
+                                total_bytes,
+                                cancel_token,
+                            )
+                            .await
+                            .map(|_| ())
+                        }
+                    };
+                    tokio::try_join!(v_fut, a_fut)?;
+                    Ok(())
+                }
+                .await;
+
+                stop_reporter.store(true, Ordering::Release);
+                if let Some(rep) = reporter {
+                    rep.abort();
+                    let _ = rep.await;
+                }
+
+                transfer_res?;
+
+                let out_target = desired_out_path.to_path_buf();
+                let ap_owned = ap_path.clone();
+                let sub_owned = subtitle.cloned();
+                let final_path = tokio::task::spawn_blocking(move || {
+                    muxer::mux_streams_with_subtitles(
+                        &v_raw,
+                        Some(&ap_owned),
+                        &out_target,
+                        v_base,
+                        a_base,
+                        Some(c),
+                        audio_only,
+                        sub_owned.as_ref(),
+                        0.0,
+                    )
+                })
+                .await
+                .map_err(|e| BarqBeamError::Unknown(format!("Remux task panicked: {}", e)))??;
+                let final_size = tokio::fs::metadata(&final_path).await?.len();
+                return Ok((final_path, final_size));
+            }
+        } else {
+            let clip_plan = crate::media::clip::probe_ranged_mp4_clip(
+                client,
+                eff_v_url,
+                cur_headers,
+                c,
+                audio_only,
+                true,
+            )
+            .await?;
+
+            match clip_plan {
+                crate::media::clip::RangedClipPlan::Sidx(sp) => {
+                    let len = sp.dl_end - sp.dl_start + 1;
+                    let init_len = sp.init_bytes.len() as u64;
+                    tokio::fs::write(&v_raw, &sp.init_bytes).await?;
+
+                    let v_plan = TrackPlan::for_subrange(len, max_workers);
+                    let v_lanes = compute_track_lanes(&v_plan.ranges, v_plan.lane_count);
+                    let mut segments: Vec<Segment> = Vec::with_capacity(v_lanes.len());
+                    let mut lane_atomics: Vec<Arc<AtomicU64>> = Vec::with_capacity(v_lanes.len());
+                    for (i, &(s, e)) in v_lanes.iter().enumerate() {
+                        segments.push(Segment {
+                            index: i as u32,
+                            start: s,
+                            end: e,
+                            downloaded: 0,
+                            complete: false,
+                        });
+                        lane_atomics.push(Arc::new(AtomicU64::new(0)));
+                    }
+
+                    total_bytes.store(len, Ordering::Relaxed);
+                    shared_bytes.store(0, Ordering::Relaxed);
+
+                    if let Ok(Some(mut dl)) =
+                        core.download_manager.db().load_download(download_id).await
+                    {
+                        dl.size = Some(len);
+                        dl.downloaded = 0;
+                        dl.supports_range = true;
+                        dl.segments = segments;
+                        let _ = core.download_manager.db().upsert_download(&dl).await;
+                        core.emit(CoreEvent::DownloadUpdated { download: dl });
+                    }
+                    core.emit(CoreEvent::DownloadProgress {
+                        id: download_id,
+                        downloaded: 0,
+                        total: Some(len),
+                        speed: 0,
+                        eta: None,
+                    });
+
+                    let stop_reporter = Arc::new(AtomicBool::new(false));
+                    let reporter = spawn_direct_progress_reporter(
+                        core.clone(),
+                        download_id,
+                        lane_atomics.clone(),
+                        Some(len),
+                        0,
+                        stop_reporter.clone(),
+                    );
+
+                    let transfer_res = download_range_slice_parallel(
+                        core,
+                        download_id,
+                        client,
+                        eff_v_url,
+                        &v_raw,
+                        v_plan,
+                        0,
+                        &lane_atomics,
+                        adaptive.clone(),
+                        cur_headers,
+                        cancel_token,
+                        sp.dl_start,
+                        init_len,
+                        true,
+                    )
+                    .await;
+
+                    stop_reporter.store(true, Ordering::Release);
+                    reporter.abort();
+                    let _ = reporter.await;
+
+                    transfer_res?;
+
+                    let out_target = desired_out_path.to_path_buf();
+                    let sub_owned = subtitle.cloned();
+                    let final_path = tokio::task::spawn_blocking(move || {
+                        muxer::mux_streams_with_subtitles(
+                            &v_raw,
+                            None,
+                            &out_target,
+                            sp.base_sec,
+                            0.0,
+                            Some(c),
+                            audio_only,
+                            sub_owned.as_ref(),
+                            0.0,
+                        )
+                    })
+                    .await
+                    .map_err(|e| BarqBeamError::Unknown(format!("Remux task panicked: {}", e)))??;
+                    let final_size = tokio::fs::metadata(&final_path).await?.len();
+                    return Ok((final_path, final_size));
+                }
+                crate::media::clip::RangedClipPlan::Moov(mut mp) => {
+                    let len = mp.dl_end - mp.dl_start + 1;
+                    let raw_tmp = v_raw.with_extension("clipraw.bin");
+                    let v_plan = TrackPlan::for_subrange(len, max_workers);
+                    let v_lanes = compute_track_lanes(&v_plan.ranges, v_plan.lane_count);
+                    let mut segments: Vec<Segment> = Vec::with_capacity(v_lanes.len());
+                    let mut lane_atomics: Vec<Arc<AtomicU64>> = Vec::with_capacity(v_lanes.len());
+                    for (i, &(s, e)) in v_lanes.iter().enumerate() {
+                        segments.push(Segment {
+                            index: i as u32,
+                            start: s,
+                            end: e,
+                            downloaded: 0,
+                            complete: false,
+                        });
+                        lane_atomics.push(Arc::new(AtomicU64::new(0)));
+                    }
+
+                    total_bytes.store(len, Ordering::Relaxed);
+                    shared_bytes.store(0, Ordering::Relaxed);
+
+                    if let Ok(Some(mut dl)) =
+                        core.download_manager.db().load_download(download_id).await
+                    {
+                        dl.size = Some(len);
+                        dl.downloaded = 0;
+                        dl.supports_range = true;
+                        dl.segments = segments;
+                        let _ = core.download_manager.db().upsert_download(&dl).await;
+                        core.emit(CoreEvent::DownloadUpdated { download: dl });
+                    }
+                    core.emit(CoreEvent::DownloadProgress {
+                        id: download_id,
+                        downloaded: 0,
+                        total: Some(len),
+                        speed: 0,
+                        eta: None,
+                    });
+
+                    let stop_reporter = Arc::new(AtomicBool::new(false));
+                    let reporter = spawn_direct_progress_reporter(
+                        core.clone(),
+                        download_id,
+                        lane_atomics.clone(),
+                        Some(len),
+                        0,
+                        stop_reporter.clone(),
+                    );
+
+                    let transfer_res = download_range_slice_parallel(
+                        core,
+                        download_id,
+                        client,
+                        eff_v_url,
+                        &raw_tmp,
+                        v_plan,
+                        0,
+                        &lane_atomics,
+                        adaptive.clone(),
+                        cur_headers,
+                        cancel_token,
+                        mp.dl_start,
+                        0,
+                        false,
+                    )
+                    .await;
+
+                    stop_reporter.store(true, Ordering::Release);
+                    reporter.abort();
+                    let _ = reporter.await;
+
+                    if let Err(e) = transfer_res {
+                        let _ = tokio::fs::remove_file(&raw_tmp).await;
+                        return Err(e);
+                    }
+
+                    let dl_start = mp.dl_start;
+                    for t in &mut mp.tracks {
+                        for s in &mut t.samples {
+                            s.offset = s.offset.saturating_sub(dl_start);
+                        }
+                    }
+
+                    let target_ext = if audio_only { "m4a" } else { "mp4" };
+                    let target_final = desired_out_path.with_extension(target_ext);
+                    if let Some(parent) = target_final.parent() {
+                        tokio::fs::create_dir_all(parent).await?;
+                    }
+
+                    let sub_opt = subtitle.filter(|_| !audio_only).cloned();
+                    let clipped_tmp = sub_opt.as_ref().map(|_| v_raw.with_extension("clipped.mp4"));
+                    let write_target = clipped_tmp.clone().unwrap_or_else(|| target_final.clone());
+                    let raw_tmp_c = raw_tmp.clone();
+                    let tracks = mp.tracks;
+                    let anchor_sec = mp.anchor_sec;
+                    let target_final_c = target_final.clone();
+
+                    let mux_res = tokio::task::spawn_blocking(move || {
+                        muxer::mp4_muxer::write_muxed_mp4(
+                            &[raw_tmp_c.as_path()],
+                            &tracks,
+                            &write_target,
+                        )?;
+                        if let Some(sub_owned) = sub_opt {
+                            muxer::mux_streams_with_subtitles(
+                                &write_target,
+                                None,
+                                &target_final_c,
+                                0.0,
+                                0.0,
+                                None,
+                                false,
+                                Some(&sub_owned),
+                                anchor_sec,
+                            )?;
+                        }
+                        Ok::<(), BarqBeamError>(())
+                    })
+                    .await
+                    .map_err(|e| BarqBeamError::Unknown(format!("Remux task panicked: {}", e)));
+
+                    let _ = tokio::fs::remove_file(&raw_tmp).await;
+                    if let Some(ct) = clipped_tmp {
+                        let _ = tokio::fs::remove_file(&ct).await;
+                    }
+                    mux_res??;
+
+                    let final_size = tokio::fs::metadata(&target_final).await?.len();
+                    return Ok((target_final, final_size));
+                }
+                crate::media::clip::RangedClipPlan::FallbackFullDownload => {}
+            }
+        }
+    }
+
     // Probe Range support & sizes upfront so both UI windows show fixed logical segments
     // (<= user's default_segments for video + 1 audio lane) and resume skips completed 4 MiB chunks.
-    let v_size = probe_track_range_size(client, cur_v_url, cur_headers).await?;
-    let a_size = match cur_a_url {
+    let v_size = probe_track_range_size(client, eff_v_url, cur_headers).await?;
+    let a_size = match eff_a_url {
         Some(a_url) => probe_track_range_size(client, a_url, cur_headers).await?,
         None => None,
     };
@@ -446,6 +1040,47 @@ async fn download_direct_pair_or_single(
         (Some(ap), Some(sz)) if sz >= DIRECT_MIN_RANGE_SIZE => Some(TrackPlan::from_disk(ap, sz, 1)),
         _ => None,
     };
+
+    let finish_direct_output =
+        |v_raw_p: PathBuf, a_raw_opt: Option<PathBuf>, out_target: PathBuf| async move {
+            if needs_remux {
+                let kind = muxer::detect_container_from_file(&v_raw_p)?;
+                if kind == muxer::MuxInputKind::Unknown
+                    && a_raw_opt.is_none()
+                    && clip.is_none()
+                    && audio_only
+                {
+                    if v_raw_p != out_target {
+                        if tokio::fs::rename(&v_raw_p, &out_target).await.is_err() {
+                            tokio::fs::copy(&v_raw_p, &out_target).await?;
+                        }
+                    }
+                    let final_size = tokio::fs::metadata(&out_target).await?.len();
+                    return Ok((out_target, final_size));
+                }
+                let sub_owned = subtitle.cloned();
+                let final_path = tokio::task::spawn_blocking(move || {
+                    muxer::mux_streams_with_subtitles(
+                        &v_raw_p,
+                        a_raw_opt.as_deref(),
+                        &out_target,
+                        0.0,
+                        0.0,
+                        clip,
+                        audio_only,
+                        sub_owned.as_ref(),
+                        0.0,
+                    )
+                })
+                .await
+                .map_err(|e| BarqBeamError::Unknown(format!("Remux task panicked: {}", e)))??;
+                let final_size = tokio::fs::metadata(&final_path).await?.len();
+                Ok((final_path, final_size))
+            } else {
+                let final_size = tokio::fs::metadata(&out_target).await?.len();
+                Ok((out_target, final_size))
+            }
+        };
 
     if v_plan.is_some() || a_plan.is_some() {
         let mut segments: Vec<Segment> = Vec::new();
@@ -486,7 +1121,7 @@ async fn download_direct_pair_or_single(
 
         let known_total = match (&v_plan, &a_plan) {
             (Some(vp), Some(ap)) => Some(vp.total + ap.total),
-            (Some(vp), None) if cur_a_url.is_none() => Some(vp.total),
+            (Some(vp), None) if eff_a_url.is_none() => Some(vp.total),
             (Some(vp), None) => a_size.map(|as_| vp.total + as_).or(Some(vp.total)),
             (None, Some(ap)) => v_size.map(|vs_| vs_ + ap.total).or(Some(ap.total)),
             (None, None) => None,
@@ -527,14 +1162,14 @@ async fn download_direct_pair_or_single(
         let a_lane_atomics: Vec<Arc<AtomicU64>> = lane_atomics[a_lane_idx..].to_vec();
 
         let transfer_res: Result<(), BarqBeamError> = async {
-            if let (Some(a_url), Some(ap_path)) = (cur_a_url, a_raw.as_deref()) {
+            if let (Some(a_url), Some(ap_path)) = (eff_a_url, a_raw.as_deref()) {
                 let v_fut = async {
                     if let Some(vp) = v_plan {
                         download_track_ranged_parallel(
                             core,
                             download_id,
                             client,
-                            cur_v_url,
+                            eff_v_url,
                             &v_raw,
                             vp,
                             0,
@@ -550,7 +1185,7 @@ async fn download_direct_pair_or_single(
                             core,
                             download_id,
                             client,
-                            cur_v_url,
+                            eff_v_url,
                             &v_raw,
                             cur_headers,
                             shared_bytes,
@@ -601,7 +1236,7 @@ async fn download_direct_pair_or_single(
                     core,
                     download_id,
                     client,
-                    cur_v_url,
+                    eff_v_url,
                     &v_raw,
                     vp,
                     0,
@@ -624,29 +1259,17 @@ async fn download_direct_pair_or_single(
 
         transfer_res?;
 
-        if let Some(ap_path) = a_raw {
-            let out_target = desired_out_path.to_path_buf();
-            let final_path = tokio::task::spawn_blocking(move || {
-                muxer::mux_streams(&v_raw, Some(&ap_path), &out_target)
-            })
-            .await
-            .map_err(|e| BarqBeamError::Unknown(format!("Remux task panicked: {}", e)))??;
-            let final_size = tokio::fs::metadata(&final_path).await?.len();
-            return Ok((final_path, final_size));
-        } else {
-            let final_size = tokio::fs::metadata(desired_out_path).await?.len();
-            return Ok((desired_out_path.to_path_buf(), final_size));
-        }
+        return finish_direct_output(v_raw, a_raw, desired_out_path.to_path_buf()).await;
     }
 
     // Fallback: server does not support Range (or tracks are < 1 MiB)
-    if let (Some(a_url), Some(ap_path)) = (cur_a_url, a_raw) {
+    if let (Some(a_url), Some(ref ap_path)) = (eff_a_url, &a_raw) {
         tokio::try_join!(
             download_single_track_file(
                 core,
                 download_id,
                 client,
-                cur_v_url,
+                eff_v_url,
                 &v_raw,
                 cur_headers,
                 shared_bytes,
@@ -658,7 +1281,7 @@ async fn download_direct_pair_or_single(
                 download_id,
                 client,
                 a_url,
-                &ap_path,
+                ap_path,
                 cur_headers,
                 shared_bytes,
                 total_bytes,
@@ -666,29 +1289,21 @@ async fn download_direct_pair_or_single(
             )
         )?;
 
-        let out_target = desired_out_path.to_path_buf();
-        let final_path = tokio::task::spawn_blocking(move || {
-            muxer::mux_streams(&v_raw, Some(&ap_path), &out_target)
-        })
-        .await
-        .map_err(|e| BarqBeamError::Unknown(format!("Remux task panicked: {}", e)))??;
-        let final_size = tokio::fs::metadata(&final_path).await?.len();
-        Ok((final_path, final_size))
+        finish_direct_output(v_raw, a_raw, desired_out_path.to_path_buf()).await
     } else {
         download_single_track_file(
             core,
             download_id,
             client,
-            cur_v_url,
-            desired_out_path,
+            eff_v_url,
+            &v_raw,
             cur_headers,
             shared_bytes,
             total_bytes,
             cancel_token,
         )
         .await?;
-        let final_size = tokio::fs::metadata(desired_out_path).await?.len();
-        Ok((desired_out_path.to_path_buf(), final_size))
+        finish_direct_output(v_raw, None, desired_out_path.to_path_buf()).await
     }
 }
 
@@ -821,7 +1436,8 @@ pub fn sanitize_media_filename(
     format!("{}{}", final_stem, ext)
 }
 
-/// Resolve variant + segment specifications for HLS, DASH, or Direct Dual-Track streams.
+/// Resolve variant + segment specifications for HLS, DASH, or Direct Dual-Track streams,
+/// applying optional Smart Clip segment filtering and Audio-Only extraction routing.
 #[allow(clippy::too_many_arguments)]
 pub async fn prepare_media_plan(
     http_client: &reqwest::Client,
@@ -834,12 +1450,16 @@ pub async fn prepare_media_plan(
     cookies: Option<String>,
     referrer: Option<String>,
     headers: Option<HashMap<String, String>>,
+    clip: Option<ClipRange>,
+    audio_only: bool,
 ) -> Result<
     (
         String,
         Vec<(String, String)>,
         Vec<MediaSegmentSpec>,
         Option<Vec<MediaSegmentSpec>>,
+        f64,
+        f64,
     ),
     BarqBeamError,
 > {
@@ -850,6 +1470,7 @@ pub async fn prepare_media_plan(
         master_url: master_url.to_string(),
         protocol,
         variants: vec![],
+        audio_tracks: vec![],
         mime_type: None,
         filename: filename.clone(),
         duration: None,
@@ -866,25 +1487,44 @@ pub async fn prepare_media_plan(
         let sabr_spec = crate::media::sabr::decode_sabr_url(master_url).ok_or_else(|| {
             BarqBeamError::InvalidUrl("Invalid BarqBeam SABR media descriptor".to_string())
         })?;
-        let (default_ext, quality_lbl) = match (&sabr_spec.video, &sabr_spec.audio) {
-            (Some(v), _) if is_webm_itag(v.itag) => ("webm", ""),
-            (Some(_), _) => ("mp4", ""),
-            (None, Some(a)) if is_webm_itag(a.itag) => ("webm", "Audio"),
-            (None, Some(_)) => ("m4a", "Audio"),
-            (None, None) => ("mp4", ""),
+        let (default_ext, quality_lbl) = if audio_only {
+            let ext = if sabr_spec
+                .audio
+                .as_ref()
+                .or(sabr_spec.video.as_ref())
+                .is_some_and(|f| is_webm_itag(f.itag))
+            {
+                "webm"
+            } else {
+                "m4a"
+            };
+            (ext, "Audio")
+        } else {
+            match (&sabr_spec.video, &sabr_spec.audio) {
+                (Some(v), _) if is_webm_itag(v.itag) => ("webm", ""),
+                (Some(_), _) => ("mp4", ""),
+                (None, Some(a)) if is_webm_itag(a.itag) => ("webm", "Audio"),
+                (None, Some(_)) => ("m4a", "Audio"),
+                (None, None) => ("mp4", ""),
+            }
         };
-        let out_filename = sanitize_media_filename(
+        let mut out_filename = sanitize_media_filename(
             filename,
             page_title.as_deref(),
             master_url,
             quality_lbl,
             default_ext,
         );
+        if let Some(c) = clip {
+            out_filename = crate::media::apply_clip_suffix(&out_filename, c);
+        }
         return Ok((
             out_filename,
             extra_headers,
             vec![MediaSegmentSpec::plain(master_url.to_string())],
             None,
+            0.0,
+            0.0,
         ));
     }
 
@@ -915,18 +1555,23 @@ pub async fn prepare_media_plan(
             .filter(|e| !e.is_empty() && e.len() <= 8)
             .unwrap_or("mp4")
             .to_string();
-        let out_filename = sanitize_media_filename(
+        let mut out_filename = sanitize_media_filename(
             effective_name,
             page_title.as_deref(),
             master_url,
             "",
             &default_ext,
         );
+        if let Some(c) = clip {
+            out_filename = crate::media::apply_clip_suffix(&out_filename, c);
+        }
         return Ok((
             out_filename,
             extra_headers,
             vec![MediaSegmentSpec::plain(master_url.to_string())],
             None,
+            0.0,
+            0.0,
         ));
     }
 
@@ -944,23 +1589,24 @@ pub async fn prepare_media_plan(
 
     let companion_audio_url = explicit_audio_url.or_else(|| chosen.audio_url.clone());
 
-    let (video_specs, audio_specs_opt) = if protocol == MediaProtocol::Direct {
-        let v_specs = vec![MediaSegmentSpec::plain(chosen.url.clone())];
-        let a_specs = companion_audio_url
-            .as_ref()
-            .map(|au| vec![MediaSegmentSpec::plain(au.clone())]);
-        (v_specs, a_specs)
-    } else {
-        let v_specs = resolver
-            .get_rich_segments_for_url(protocol, &chosen, &extra_headers)
-            .await?;
-        if v_specs.is_empty() {
-            return Err(BarqBeamError::InvalidOperation(
-                "No segments found in media playlist".to_string(),
-            ));
-        }
-
-        let a_specs = if let Some(ref au) = companion_audio_url {
+    let (video_specs, audio_specs_opt, v_base_sec, a_base_sec) =
+        if protocol == MediaProtocol::Direct {
+            if audio_only {
+                let target_url = if chosen.audio_only {
+                    chosen.url.clone()
+                } else {
+                    companion_audio_url.clone().unwrap_or_else(|| chosen.url.clone())
+                };
+                (vec![MediaSegmentSpec::plain(target_url)], None, 0.0, 0.0)
+            } else {
+                let v_specs = vec![MediaSegmentSpec::plain(chosen.url.clone())];
+                let a_specs = companion_audio_url
+                    .as_ref()
+                    .map(|au| vec![MediaSegmentSpec::plain(au.clone())]);
+                (v_specs, a_specs, 0.0, 0.0)
+            }
+        } else if audio_only && !chosen.audio_only && companion_audio_url.is_some() {
+            let au = companion_audio_url.as_ref().expect("checked is_some");
             let aud_variant = MediaVariant {
                 url: au.clone(),
                 label: "Audio".to_string(),
@@ -974,42 +1620,119 @@ pub async fn prepare_media_plan(
                 audio_codecs: None,
                 container: chosen.container.clone(),
             };
-            match resolver
+            let raw_segs = resolver
                 .get_rich_segments_for_url(protocol, &aud_variant, &extra_headers)
-                .await
-            {
-                Ok(segs) if !segs.is_empty() => Some(segs),
-                Ok(_) => None,
-                Err(e) => {
-                    tracing::warn!("[Media] Failed resolving companion audio ({}): {}", au, e);
-                    None
-                }
+                .await?;
+            if raw_segs.is_empty() {
+                return Err(BarqBeamError::InvalidOperation(
+                    "No segments found in audio playlist".to_string(),
+                ));
+            }
+            if let Some(c) = clip {
+                let (kept, base) = crate::media::filter_segments_for_clip(raw_segs, c)?;
+                (kept, None, base, 0.0)
+            } else {
+                (raw_segs, None, 0.0, 0.0)
             }
         } else {
-            None
+            let raw_v_specs = resolver
+                .get_rich_segments_for_url(protocol, &chosen, &extra_headers)
+                .await?;
+            if raw_v_specs.is_empty() {
+                return Err(BarqBeamError::InvalidOperation(
+                    "No segments found in media playlist".to_string(),
+                ));
+            }
+
+            let raw_a_specs = if let Some(ref au) = companion_audio_url {
+                let aud_variant = MediaVariant {
+                    url: au.clone(),
+                    label: "Audio".to_string(),
+                    width: None,
+                    height: None,
+                    bandwidth: None,
+                    codecs: chosen.audio_codecs.clone(),
+                    audio_only: true,
+                    estimated_size: None,
+                    audio_url: None,
+                    audio_codecs: None,
+                    container: chosen.container.clone(),
+                };
+                match resolver
+                    .get_rich_segments_for_url(protocol, &aud_variant, &extra_headers)
+                    .await
+                {
+                    Ok(segs) if !segs.is_empty() => Some(segs),
+                    Ok(_) => None,
+                    Err(e) => {
+                        tracing::warn!("[Media] Failed resolving companion audio ({}): {}", au, e);
+                        None
+                    }
+                }
+            } else {
+                None
+            };
+
+            if let Some(c) = clip {
+                let (v_kept, vb) = crate::media::filter_segments_for_clip(raw_v_specs, c)?;
+                let (a_kept, ab) = match raw_a_specs {
+                    Some(asegs) => {
+                        let a_clip = ClipRange {
+                            start_sec: vb.min(c.start_sec),
+                            end_sec: c.end_sec,
+                        };
+                        let (ak, ab) = crate::media::filter_segments_for_clip(asegs, a_clip)?;
+                        (Some(ak), ab)
+                    }
+                    None => (None, 0.0),
+                };
+                (v_kept, a_kept, vb, ab)
+            } else {
+                (raw_v_specs, raw_a_specs, 0.0, 0.0)
+            }
         };
-        (v_specs, a_specs)
-    };
 
     let lower_u = master_url.to_ascii_lowercase();
-    let default_ext = if chosen.container.as_deref() == Some("webm")
+    let is_webm = chosen.container.as_deref() == Some("webm")
         || lower_u.contains(".webm")
         || lower_u.contains("mime=video%2fwebm")
-    {
+        || lower_u.contains("mime=audio%2fwebm");
+    let default_ext = if audio_only {
+        if is_webm {
+            "webm"
+        } else {
+            "m4a"
+        }
+    } else if chosen.audio_only && chosen.container.as_deref() == Some("m4a") {
+        "m4a"
+    } else if is_webm {
         "webm"
     } else {
         "mp4"
     };
 
-    let out_filename = sanitize_media_filename(
+    let mut out_filename = sanitize_media_filename(
         filename,
         page_title.as_deref(),
         master_url,
         &chosen.label,
         default_ext,
     );
+    if audio_only && out_filename.to_ascii_lowercase().ends_with(".mp4") {
+        out_filename = format!("{}.m4a", &out_filename[..out_filename.len() - 4]);
+    }
+    if let Some(c) = clip {
+        out_filename = crate::media::apply_clip_suffix(&out_filename, c);
+    }
 
-    Ok((out_filename, extra_headers, video_specs, audio_specs_opt))
+    Ok((
+        out_filename,
+        extra_headers,
+        video_specs,
+        audio_specs_opt,
+        v_base_sec,
+        a_base_sec,
+    ))
 }
 
 /// Download & remux planned media (Direct Dual-Track or segmented HLS/DASH) using Pure Rust.
@@ -1023,6 +1746,11 @@ pub async fn execute_media_pipeline(
     audio_specs_opt: Option<&[MediaSegmentSpec]>,
     desired_out_path: &Path,
     extra_headers: &[(String, String)],
+    clip: Option<ClipRange>,
+    audio_only: bool,
+    video_base_sec: f64,
+    audio_base_sec: f64,
+    subtitle: Option<&muxer::EmbeddedSubtitle>,
     cancel_token: &AtomicBool,
 ) -> Result<(PathBuf, u64), BarqBeamError> {
     let work_dir = desired_out_path
@@ -1037,9 +1765,13 @@ pub async fn execute_media_pipeline(
         if protocol == MediaProtocol::Direct {
             let v_url = &video_specs[0].url;
             if crate::media::sabr::is_sabr_url(v_url) {
-                let sabr_spec = crate::media::sabr::decode_sabr_url(v_url).ok_or_else(|| {
+                let mut sabr_spec = crate::media::sabr::decode_sabr_url(v_url).ok_or_else(|| {
                     BarqBeamError::InvalidUrl("Invalid BarqBeam SABR stream URL".to_string())
                 })?;
+                if audio_only && sabr_spec.audio.is_some() {
+                    sabr_spec.video = None;
+                }
+                let clip_end = clip.and_then(|c| c.end_sec);
                 let (v_opt, a_opt, _) = match crate::media::sabr::download_sabr_tracks(
                     core,
                     download_id,
@@ -1047,6 +1779,7 @@ pub async fn execute_media_pipeline(
                     &sabr_spec,
                     &work_dir,
                     extra_headers,
+                    clip_end,
                     cancel_token,
                 )
                 .await
@@ -1076,9 +1809,12 @@ pub async fn execute_media_pipeline(
                                 sabr_spec.po_token.as_deref(),
                             )
                             .await?;
-                            if let Some(refreshed_spec) =
+                            if let Some(mut refreshed_spec) =
                                 pick_refreshed_sabr_spec(&sabr_spec, &fresh_media.variants)
                             {
+                                if audio_only && refreshed_spec.audio.is_some() {
+                                    refreshed_spec.video = None;
+                                }
                                 let same_video = refreshed_spec.video.as_ref().map(|v| v.itag)
                                     == sabr_spec.video.as_ref().map(|v| v.itag);
                                 let same_audio = refreshed_spec.audio.as_ref().map(|a| a.itag)
@@ -1098,6 +1834,7 @@ pub async fn execute_media_pipeline(
                                     &refreshed_spec,
                                     &work_dir,
                                     extra_headers,
+                                    clip_end,
                                     cancel_token,
                                 )
                                 .await?
@@ -1117,6 +1854,9 @@ pub async fn execute_media_pipeline(
                                     &picked.url,
                                     picked.audio_url.as_deref(),
                                     &retry_headers,
+                                    clip,
+                                    audio_only,
+                                    subtitle,
                                     &shared_bytes,
                                     &retry_total,
                                     cancel_token,
@@ -1135,14 +1875,35 @@ pub async fn execute_media_pipeline(
                     Err(e) => return Err(e),
                 };
                 let out_target = desired_out_path.to_path_buf();
+                let sub_owned = subtitle.cloned();
                 let final_path = match (v_opt, a_opt) {
                     (Some(vp), Some(ap)) => tokio::task::spawn_blocking(move || {
-                        muxer::mux_streams(&vp, Some(&ap), &out_target)
+                        muxer::mux_streams_with_subtitles(
+                            &vp,
+                            Some(&ap),
+                            &out_target,
+                            0.0,
+                            0.0,
+                            clip,
+                            audio_only,
+                            sub_owned.as_ref(),
+                            0.0,
+                        )
                     })
                     .await
                     .map_err(|e| BarqBeamError::Unknown(format!("Remux task panicked: {}", e)))??,
                     (Some(vp), None) => tokio::task::spawn_blocking(move || {
-                        muxer::mux_streams(&vp, None, &out_target)
+                        muxer::mux_streams_with_subtitles(
+                            &vp,
+                            None,
+                            &out_target,
+                            0.0,
+                            0.0,
+                            clip,
+                            audio_only,
+                            sub_owned.as_ref(),
+                            0.0,
+                        )
                     })
                     .await
                     .map_err(|e| BarqBeamError::Unknown(format!("Remux task panicked: {}", e)))??,
@@ -1152,19 +1913,30 @@ pub async fn execute_media_pipeline(
                             .and_then(|e| e.to_str())
                             .unwrap_or("")
                             .to_ascii_lowercase();
-                        if ext == "m4a" || ext == "mp4" {
+                        if clip.is_some() || audio_only || ext == "m4a" || ext == "mp4" || ext == "webm" {
                             let ap_c = ap.clone();
                             let out_c = out_target.clone();
                             let mux_res = tokio::task::spawn_blocking(move || {
-                                muxer::mp4_muxer::mux_mp4_files(&ap_c, None, &out_c)
+                                muxer::mux_streams_with_options(
+                                    &ap_c,
+                                    None,
+                                    &out_c,
+                                    0.0,
+                                    0.0,
+                                    clip,
+                                    true,
+                                )
                             })
                             .await
                             .map_err(|e| BarqBeamError::Unknown(format!("Remux task panicked: {}", e)))?;
-                            if mux_res.is_ok() {
-                                out_target
-                            } else {
-                                tokio::fs::copy(&ap, &out_target).await?;
-                                out_target
+                            match mux_res {
+                                Ok(p) => p,
+                                Err(e) if clip.is_none() => {
+                                    tracing::debug!("[SABR] Audio remux fallback copy: {}", e);
+                                    tokio::fs::copy(&ap, &out_target).await?;
+                                    out_target
+                                }
+                                Err(e) => return Err(e),
                             }
                         } else {
                             tokio::fs::copy(&ap, &out_target).await?;
@@ -1204,6 +1976,9 @@ pub async fn execute_media_pipeline(
                     v_url,
                     a_url_init.as_deref(),
                     extra_headers,
+                    clip,
+                    audio_only,
+                    subtitle,
                     &shared_bytes,
                     &total_bytes,
                     cancel_token,
@@ -1261,6 +2036,7 @@ pub async fn execute_media_pipeline(
                                 let retry_headers: Vec<(String, String)> =
                                     merged_map.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
                                 if let Some(parent) = desired_out_path.parent() {
+                                    let existing_job = load_media_job(parent, download_id);
                                     let _ = save_media_job(
                                         parent,
                                         download_id,
@@ -1270,6 +2046,12 @@ pub async fn execute_media_pipeline(
                                             audio_url: new_a.clone(),
                                             page_url: page_url_opt.clone(),
                                             headers: Some(merged_map.clone()),
+                                            variant_index: existing_job.as_ref().and_then(|j| j.variant_index),
+                                            clip_start_sec: clip.map(|c| c.start_sec),
+                                            clip_end_sec: clip.and_then(|c| c.end_sec),
+                                            audio_only,
+                                            subtitle_url: existing_job.as_ref().and_then(|j| j.subtitle_url.clone()),
+                                            subtitle_lang: existing_job.as_ref().and_then(|j| j.subtitle_lang.clone()),
                                         },
                                     )
                                     .await;
@@ -1292,6 +2074,9 @@ pub async fn execute_media_pipeline(
                                     &new_v,
                                     new_a.as_deref(),
                                     &retry_headers,
+                                    clip,
+                                    audio_only,
+                                    subtitle,
                                     &shared_bytes,
                                     &total_bytes,
                                     cancel_token,
@@ -1319,20 +2104,32 @@ pub async fn execute_media_pipeline(
                             )
                             .await?;
                             let want_webm = v_url.contains("mime=video%2Fwebm") || desired_out_path.extension().and_then(|e| e.to_str()) == Some("webm");
-                            let picked = fresh
-                                .variants
-                                .iter()
-                                .find(|v| {
-                                    !v.audio_only
-                                        && !crate::media::sabr::is_sabr_url(&v.url)
-                                        && ((want_webm && v.container.as_deref() == Some("webm"))
-                                            || (!want_webm && v.container.as_deref() == Some("mp4")))
-                                })
-                                .or_else(|| fresh.variants.iter().find(|v| !v.audio_only && !crate::media::sabr::is_sabr_url(&v.url)))
-                                .ok_or_else(|| BarqBeamError::LinkExpired {
-                                    status,
-                                    url: expired_url.clone(),
-                                })?;
+                            let picked = if audio_only {
+                                fresh
+                                    .variants
+                                    .iter()
+                                    .find(|v| {
+                                        v.audio_only
+                                            && !crate::media::sabr::is_sabr_url(&v.url)
+                                            && (!want_webm || v.container.as_deref() == Some("webm"))
+                                    })
+                                    .or_else(|| fresh.variants.iter().find(|v| v.audio_only && !crate::media::sabr::is_sabr_url(&v.url)))
+                            } else {
+                                fresh
+                                    .variants
+                                    .iter()
+                                    .find(|v| {
+                                        !v.audio_only
+                                            && !crate::media::sabr::is_sabr_url(&v.url)
+                                            && ((want_webm && v.container.as_deref() == Some("webm"))
+                                                || (!want_webm && v.container.as_deref() == Some("mp4")))
+                                    })
+                                    .or_else(|| fresh.variants.iter().find(|v| !v.audio_only && !crate::media::sabr::is_sabr_url(&v.url)))
+                            }
+                            .ok_or_else(|| BarqBeamError::LinkExpired {
+                                status,
+                                url: expired_url.clone(),
+                            })?;
 
                             let retry_headers = MediaResolver::new(client.clone()).build_headers(&fresh);
                             shared_bytes.store(0, Ordering::Release);
@@ -1346,6 +2143,9 @@ pub async fn execute_media_pipeline(
                                 &picked.url,
                                 picked.audio_url.as_deref(),
                                 &retry_headers,
+                                clip,
+                                audio_only,
+                                subtitle,
                                 &shared_bytes,
                                 &total_bytes,
                                 cancel_token,
@@ -1393,8 +2193,19 @@ pub async fn execute_media_pipeline(
                 )?;
 
                 let out_target = desired_out_path.to_path_buf();
+                let sub_owned = subtitle.cloned();
                 let final_path = tokio::task::spawn_blocking(move || {
-                    muxer::mux_streams(&v_track, Some(&a_track), &out_target)
+                    muxer::mux_streams_with_subtitles(
+                        &v_track,
+                        Some(&a_track),
+                        &out_target,
+                        video_base_sec,
+                        audio_base_sec,
+                        clip,
+                        audio_only,
+                        sub_owned.as_ref(),
+                        0.0,
+                    )
                 })
                 .await
                 .map_err(|e| BarqBeamError::Unknown(format!("Remux task panicked: {}", e)))??;
@@ -1415,8 +2226,19 @@ pub async fn execute_media_pipeline(
                 .await?;
 
                 let out_target = desired_out_path.to_path_buf();
+                let sub_owned = subtitle.cloned();
                 let final_path = tokio::task::spawn_blocking(move || {
-                    muxer::mux_streams(&v_track, None, &out_target)
+                    muxer::mux_streams_with_subtitles(
+                        &v_track,
+                        None,
+                        &out_target,
+                        video_base_sec,
+                        0.0,
+                        clip,
+                        audio_only,
+                        sub_owned.as_ref(),
+                        0.0,
+                    )
                 })
                 .await
                 .map_err(|e| BarqBeamError::Unknown(format!("Remux task panicked: {}", e)))??;
@@ -1580,21 +2402,70 @@ async fn download_track_ranged_parallel(
     headers: &[(String, String)],
     cancel_token: &AtomicBool,
 ) -> Result<u64, BarqBeamError> {
+    download_range_slice_parallel(
+        core,
+        download_id,
+        client,
+        url,
+        out_path,
+        plan,
+        segment_base_index,
+        lane_atomics,
+        adaptive,
+        headers,
+        cancel_token,
+        0,
+        0,
+        false,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn download_range_slice_parallel(
+    core: &crate::BarqBeamCore,
+    download_id: Uuid,
+    client: &reqwest::Client,
+    url: &str,
+    out_path: &Path,
+    plan: TrackPlan,
+    segment_base_index: u32,
+    lane_atomics: &[Arc<AtomicU64>],
+    adaptive: Arc<crate::engine::AdaptiveConcurrency>,
+    headers: &[(String, String)],
+    cancel_token: &AtomicBool,
+    remote_offset: u64,
+    file_offset: u64,
+    preserve_prefix: bool,
+) -> Result<u64, BarqBeamError> {
     let total_size = plan.total;
+    let chunk_size = plan.chunk_size;
     let num_chunks = plan.ranges.len();
     let lane_count = plan.lane_count;
     let resuming = !plan.done.is_empty();
+    let save_state = !preserve_prefix && remote_offset == 0 && file_offset == 0;
 
-    // Reuse existing partial file when chunk state matches; otherwise preallocate cleanly.
+    // Reuse existing partial file when chunk state matches; preserve pre-written `init_bytes` for fMP4 clips.
     if !resuming {
-        let f = tokio::fs::OpenOptions::new()
-            .create(true)
-            .write(true)
-            .truncate(true)
-            .open(out_path)
-            .await?;
-        f.set_len(total_size).await?;
-        save_chunk_state_sync(out_path, total_size, DIRECT_CHUNK_SIZE, &plan.done);
+        if preserve_prefix {
+            let f = tokio::fs::OpenOptions::new()
+                .create(true)
+                .write(true)
+                .open(out_path)
+                .await?;
+            f.set_len(file_offset + total_size).await?;
+        } else {
+            let f = tokio::fs::OpenOptions::new()
+                .create(true)
+                .write(true)
+                .truncate(true)
+                .open(out_path)
+                .await?;
+            f.set_len(file_offset + total_size).await?;
+            if save_state {
+                save_chunk_state_sync(out_path, total_size, chunk_size, &plan.done);
+            }
+        }
     }
 
     // Lock-free positional file handle shared across workers (`seek_write` / `write_at`).
@@ -1647,136 +2518,157 @@ async fn download_track_ranged_parallel(
             let _permit = permit;
             let mut last_err = None;
             let expected_len = r_end - r_start + 1;
+            let remote_start = remote_offset + r_start;
+            let remote_end = remote_offset + r_end;
             for attempt in 0..4 {
-                let mut req = client_c
-                    .get(&url_c)
-                    .header(reqwest::header::RANGE, format!("bytes={}-{}", r_start, r_end));
+                let mut req = client_c.get(&url_c).header(
+                    reqwest::header::RANGE,
+                    format!("bytes={}-{}", remote_start, remote_end),
+                );
                 for (k, v) in &hdrs_c {
                     req = req.header(k.as_str(), v.as_str());
                 }
                 match req.send().await {
-                    Ok(mut resp)
-                        if resp.status().is_success()
-                            || resp.status() == reqwest::StatusCode::PARTIAL_CONTENT =>
-                    {
-                        let mut write_buf = Vec::with_capacity(DIRECT_STREAM_WRITE_BUF);
-                        let mut written: u64 = 0;
-                        let mut read_ok = true;
-                        while let Some(c_res) = resp.chunk().await.transpose() {
-                            match c_res {
-                                Ok(bytes) => {
-                                    let blen = bytes.len() as u64;
-                                    write_buf.extend_from_slice(&bytes);
-                                    lane_atom.fetch_add(blen, Ordering::Relaxed);
-                                    written += blen;
-                                    if write_buf.len() >= DIRECT_STREAM_WRITE_BUF {
-                                        let fc = file_c.clone();
-                                        let flush_offset = r_start + written - write_buf.len() as u64;
-                                        let data = std::mem::replace(
-                                            &mut write_buf,
-                                            Vec::with_capacity(DIRECT_STREAM_WRITE_BUF),
-                                        );
-                                        let wr = tokio::task::spawn_blocking(move || {
-                                            crate::engine::seek_write_all(&fc, flush_offset, &data)
-                                        })
-                                        .await;
-                                        match wr {
-                                            Ok(Ok(())) => {}
-                                            Ok(Err(e)) => {
-                                                last_err = Some(e.to_string());
-                                                read_ok = false;
-                                                break;
-                                            }
-                                            Err(e) => {
-                                                last_err = Some(e.to_string());
-                                                read_ok = false;
-                                                break;
+                    Ok(mut resp) => {
+                        let status_ok = if remote_start > 0 {
+                            resp.status() == reqwest::StatusCode::PARTIAL_CONTENT
+                        } else {
+                            resp.status().is_success()
+                                || resp.status() == reqwest::StatusCode::PARTIAL_CONTENT
+                        };
+                        if status_ok {
+                            let mut write_buf = Vec::with_capacity(DIRECT_STREAM_WRITE_BUF);
+                            let mut written: u64 = 0;
+                            let mut read_ok = true;
+                            while let Some(c_res) = resp.chunk().await.transpose() {
+                                match c_res {
+                                    Ok(bytes) => {
+                                        let blen = bytes.len() as u64;
+                                        write_buf.extend_from_slice(&bytes);
+                                        lane_atom.fetch_add(blen, Ordering::Relaxed);
+                                        written += blen;
+                                        if write_buf.len() >= DIRECT_STREAM_WRITE_BUF {
+                                            let fc = file_c.clone();
+                                            let flush_offset = file_offset + r_start + written
+                                                - write_buf.len() as u64;
+                                            let data = std::mem::replace(
+                                                &mut write_buf,
+                                                Vec::with_capacity(DIRECT_STREAM_WRITE_BUF),
+                                            );
+                                            let wr = tokio::task::spawn_blocking(move || {
+                                                crate::engine::seek_write_all(
+                                                    &fc,
+                                                    flush_offset,
+                                                    &data,
+                                                )
+                                            })
+                                            .await;
+                                            match wr {
+                                                Ok(Ok(())) => {}
+                                                Ok(Err(e)) => {
+                                                    last_err = Some(e.to_string());
+                                                    read_ok = false;
+                                                    break;
+                                                }
+                                                Err(e) => {
+                                                    last_err = Some(e.to_string());
+                                                    read_ok = false;
+                                                    break;
+                                                }
                                             }
                                         }
                                     }
-                                }
-                                Err(e) => {
-                                    last_err = Some(e.to_string());
-                                    read_ok = false;
-                                    break;
-                                }
-                            }
-                        }
-                        if read_ok && !write_buf.is_empty() {
-                            let fc = file_c.clone();
-                            let flush_offset = r_start + written - write_buf.len() as u64;
-                            let wr = tokio::task::spawn_blocking(move || {
-                                crate::engine::seek_write_all(&fc, flush_offset, &write_buf)
-                            })
-                            .await;
-                            match wr {
-                                Ok(Ok(())) => {}
-                                Ok(Err(e)) => {
-                                    last_err = Some(e.to_string());
-                                    read_ok = false;
-                                }
-                                Err(e) => {
-                                    last_err = Some(e.to_string());
-                                    read_ok = false;
+                                    Err(e) => {
+                                        last_err = Some(e.to_string());
+                                        read_ok = false;
+                                        break;
+                                    }
                                 }
                             }
-                        }
-                        if read_ok && written > 0 && written >= expected_len {
-                            adaptive_c.record_success(written);
-                            let lane_done = {
-                                let mut g = done_c.lock().await;
-                                g.insert(chunk_idx);
-                                save_chunk_state_sync(&path_c, total_size, DIRECT_CHUNK_SIZE, &g);
-                                let done_in_lane = g
-                                    .iter()
-                                    .filter(|&&i| chunk_to_lane(i, num_chunks, lane_count) == lane_idx)
-                                    .count();
-                                done_in_lane == ltot_c[lane_idx]
-                            };
-                            let cur_lane_bytes = lane_atom.load(Ordering::Relaxed);
-                            let seg_idx = segment_base_index + lane_idx as u32;
-                            if lane_done {
-                                core_c.emit(CoreEvent::SegmentProgress {
-                                    download_id,
-                                    segment_index: seg_idx,
-                                    downloaded: cur_lane_bytes,
-                                });
-                                let _ = core_c
-                                    .download_manager
-                                    .db()
-                                    .update_segment_progress(
+                            if read_ok && !write_buf.is_empty() {
+                                let fc = file_c.clone();
+                                let flush_offset =
+                                    file_offset + r_start + written - write_buf.len() as u64;
+                                let wr = tokio::task::spawn_blocking(move || {
+                                    crate::engine::seek_write_all(&fc, flush_offset, &write_buf)
+                                })
+                                .await;
+                                match wr {
+                                    Ok(Ok(())) => {}
+                                    Ok(Err(e)) => {
+                                        last_err = Some(e.to_string());
+                                        read_ok = false;
+                                    }
+                                    Err(e) => {
+                                        last_err = Some(e.to_string());
+                                        read_ok = false;
+                                    }
+                                }
+                            }
+                            if read_ok && written > 0 && written >= expected_len {
+                                adaptive_c.record_success(written);
+                                let lane_done = {
+                                    let mut g = done_c.lock().await;
+                                    g.insert(chunk_idx);
+                                    if save_state {
+                                        save_chunk_state_sync(&path_c, total_size, chunk_size, &g);
+                                    }
+                                    let done_in_lane = g
+                                        .iter()
+                                        .filter(|&&i| {
+                                            chunk_to_lane(i, num_chunks, lane_count) == lane_idx
+                                        })
+                                        .count();
+                                    done_in_lane == ltot_c[lane_idx]
+                                };
+                                let cur_lane_bytes = lane_atom.load(Ordering::Relaxed);
+                                let seg_idx = segment_base_index + lane_idx as u32;
+                                if lane_done {
+                                    core_c.emit(CoreEvent::SegmentProgress {
                                         download_id,
-                                        seg_idx,
-                                        cur_lane_bytes,
-                                        true,
-                                    )
-                                    .await;
+                                        segment_index: seg_idx,
+                                        downloaded: cur_lane_bytes,
+                                    });
+                                    let _ = core_c
+                                        .download_manager
+                                        .db()
+                                        .update_segment_progress(
+                                            download_id,
+                                            seg_idx,
+                                            cur_lane_bytes,
+                                            true,
+                                        )
+                                        .await;
+                                }
+                                return Ok(());
                             }
-                            return Ok(());
-                        }
-                        if written > 0 {
-                            lane_atom.fetch_sub(written, Ordering::Relaxed);
-                        }
-                        if last_err.is_none() && written < expected_len {
+                            if written > 0 {
+                                lane_atom.fetch_sub(written, Ordering::Relaxed);
+                            }
+                            if last_err.is_none() && written < expected_len {
+                                last_err = Some(format!(
+                                    "Truncated chunk {} ({} / {} bytes)",
+                                    chunk_idx, written, expected_len
+                                ));
+                            }
+                        } else {
+                            let s = resp.status().as_u16();
+                            if s == 403 || s == 410 {
+                                fail_c.store(true, Ordering::Release);
+                                return Err(BarqBeamError::LinkExpired {
+                                    status: s,
+                                    url: url_c,
+                                });
+                            }
+                            if s == 429 || s == 503 {
+                                adaptive_c
+                                    .record_throttle(crate::engine::parse_retry_after(resp.headers()));
+                            }
                             last_err = Some(format!(
-                                "Truncated chunk {} ({} / {} bytes)",
-                                chunk_idx, written, expected_len
+                                "HTTP {} on range {}-{}",
+                                s, remote_start, remote_end
                             ));
                         }
-                    }
-                    Ok(resp) => {
-                        let s = resp.status().as_u16();
-                        if s == 403 || s == 410 {
-                            fail_c.store(true, Ordering::Release);
-                            return Err(BarqBeamError::LinkExpired {
-                                status: s,
-                                url: url_c,
-                            });
-                        }
-                        if s == 429 || s == 503 {
-                            adaptive_c.record_throttle(crate::engine::parse_retry_after(resp.headers()));
-                        }
-                        last_err = Some(format!("HTTP {} on range {}-{}", s, r_start, r_end));
                     }
                     Err(e) => last_err = Some(e.to_string()),
                 }
@@ -2206,6 +3098,12 @@ mod tests {
             audio_url: Some("https://rr1.googlevideo.com/videoplayback?itag=140".to_string()),
             page_url: Some("https://www.youtube.com/watch?v=l5uKwaLZn_I".to_string()),
             headers: Some(headers),
+            variant_index: None,
+            clip_start_sec: None,
+            clip_end_sec: None,
+            audio_only: false,
+            subtitle_url: None,
+            subtitle_lang: None,
         };
         save_media_job(&dir, id, &job).await.unwrap();
         let loaded = load_media_job(&dir, id).expect("job loaded");

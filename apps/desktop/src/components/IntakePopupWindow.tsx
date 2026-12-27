@@ -148,9 +148,7 @@ export function IntakePopupWindow() {
     }
 
     if (openedNative) {
-      getCurrentWindow()
-        .close()
-        .catch(() => {});
+      // Rust already destroys this intake window after opening the native Win32 popup.
       return;
     }
 

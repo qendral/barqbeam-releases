@@ -328,6 +328,7 @@ pub async fn resolve_vimeo_url(client: &Client, url: &str) -> Result<DetectedMed
         master_url,
         protocol,
         variants,
+        audio_tracks: Vec::new(),
         mime_type: Some("video/mp4".to_string()),
         filename: Some(format!("{}.mp4", sanitize_file_stem(&title))),
         duration,
@@ -494,6 +495,7 @@ pub async fn resolve_soundcloud_url(
         master_url,
         protocol,
         variants,
+        audio_tracks: Vec::new(),
         mime_type: Some(if first_ext == "mp3" {
             "audio/mpeg".to_string()
         } else {
@@ -551,31 +553,21 @@ async fn find_soundcloud_client_id(client: &Client, page_html: &str) -> Option<S
     None
 }
 
-/// Extract available subtitle/caption tracks from a YouTube watch page.
-pub async fn fetch_youtube_subtitle_tracks(
-    client: &Client,
-    url: &str,
-) -> Result<Vec<SubtitleTrack>, BarqBeamError> {
-    let html = client
-        .get(url)
-        .header("User-Agent", BROWSER_UA)
-        .header("Accept-Language", "en-US,en;q=0.9")
-        .send()
-        .await
-        .map_err(|e| BarqBeamError::Unknown(format!("YouTube page fetch failed: {}", e)))?
-        .text()
-        .await
-        .map_err(|e| BarqBeamError::Unknown(format!("YouTube body failed: {}", e)))?;
+fn replace_or_append_fmt(track_url: &str, fmt: &str) -> String {
+    if let Ok(mut parsed) = Url::parse(track_url) {
+        let pairs: Vec<(String, String)> = parsed
+            .query_pairs()
+            .filter(|(k, _)| k != "fmt")
+            .map(|(k, v)| (k.into_owned(), v.into_owned()))
+            .collect();
+        parsed.query_pairs_mut().clear().extend_pairs(pairs).append_pair("fmt", fmt);
+        return parsed.to_string();
+    }
+    let join = if track_url.contains('?') { '&' } else { '?' };
+    format!("{}{}fmt={}", track_url, join, fmt)
+}
 
-    let marker = "\"captionTracks\":";
-    let Some(pos) = html.find(marker) else {
-        return Ok(Vec::new());
-    };
-    let slice = &html[pos + marker.len()..];
-    let Some(json_slice) = extract_json_array(slice) else {
-        return Ok(Vec::new());
-    };
-    let arr: Vec<serde_json::Value> = serde_json::from_str(json_slice).unwrap_or_default();
+fn parse_caption_tracks_array(arr: &[serde_json::Value]) -> Vec<SubtitleTrack> {
     let mut tracks = Vec::new();
     for item in arr {
         let Some(base_url) = item.get("baseUrl").and_then(|v| v.as_str()) else {
@@ -596,11 +588,98 @@ pub async fn fetch_youtube_subtitle_tracks(
         tracks.push(SubtitleTrack {
             language_code: lang,
             name,
-            url: base_url.to_string(),
+            url: replace_or_append_fmt(base_url, "json3"),
             is_auto,
         });
     }
-    Ok(tracks)
+    tracks
+}
+
+/// Extract available subtitle/caption tracks from a YouTube video.
+/// Prefers InnerTube `ANDROID` (returns full caption bodies without web `exp=xpe` empty responses),
+/// falling back to scraping the watch page HTML if needed.
+pub async fn fetch_youtube_subtitle_tracks(
+    client: &Client,
+    url: &str,
+) -> Result<Vec<SubtitleTrack>, BarqBeamError> {
+    if let Some(video_id) = crate::media::youtube::extract_youtube_video_id(url) {
+        let body = serde_json::json!({
+            "context": {
+                "client": {
+                    "clientName": "ANDROID",
+                    "clientVersion": "20.10.38",
+                    "osName": "Android",
+                    "osVersion": "11",
+                    "hl": "en",
+                    "gl": "US"
+                }
+            },
+            "videoId": video_id,
+            "contentCheckOk": true,
+            "racyCheckOk": true
+        });
+        if let Ok(resp) = client
+            .post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+            .header("User-Agent", crate::media::youtube::ANDROID_CLIENT_UA)
+            .header("Content-Type", "application/json")
+            .json(&body)
+            .send()
+            .await
+        {
+            if let Ok(json) = resp.json::<serde_json::Value>().await {
+                if let Some(arr) = json
+                    .pointer("/captions/playerCaptionsTracklistRenderer/captionTracks")
+                    .and_then(|v| v.as_array())
+                {
+                    let tracks = parse_caption_tracks_array(arr);
+                    if !tracks.is_empty() {
+                        return Ok(tracks);
+                    }
+                }
+            }
+        }
+    }
+
+    let html = client
+        .get(url)
+        .header("User-Agent", BROWSER_UA)
+        .header("Accept-Language", "en-US,en;q=0.9")
+        .send()
+        .await
+        .map_err(|e| BarqBeamError::Unknown(format!("YouTube page fetch failed: {}", e)))?
+        .text()
+        .await
+        .map_err(|e| BarqBeamError::Unknown(format!("YouTube body failed: {}", e)))?;
+
+    let marker = "\"captionTracks\":";
+    let Some(pos) = html.find(marker) else {
+        return Ok(Vec::new());
+    };
+    let slice = &html[pos + marker.len()..];
+    let Some(json_slice) = extract_json_array(slice) else {
+        return Ok(Vec::new());
+    };
+    let arr: Vec<serde_json::Value> = serde_json::from_str(json_slice).unwrap_or_default();
+    Ok(parse_caption_tracks_array(&arr))
+}
+
+fn cues_to_subtitle(cues: &[SubtitleCue], is_vtt: bool) -> String {
+    let mut out = String::new();
+    if is_vtt {
+        out.push_str("WEBVTT\n\n");
+    }
+    for (i, cue) in cues.iter().enumerate() {
+        if !is_vtt {
+            out.push_str(&format!("{}\n", i + 1));
+        }
+        out.push_str(&format!(
+            "{} --> {}\n{}\n\n",
+            fmt_ts(cue.start_ms, is_vtt),
+            fmt_ts(cue.end_ms, is_vtt),
+            cue.text
+        ));
+    }
+    out
 }
 
 /// Download a YouTube caption track and convert it to clean `.srt` or `.vtt`.
@@ -609,13 +688,13 @@ pub async fn download_subtitle_formatted(
     track_url: &str,
     format: &str,
 ) -> Result<String, BarqBeamError> {
-    let join = if track_url.contains('?') { '&' } else { '?' };
-    let target = if track_url.contains("fmt=") {
-        track_url.to_string()
-    } else {
-        format!("{}{}fmt=json3", track_url, join)
-    };
-    let body = client
+    let is_vtt = format.eq_ignore_ascii_case("vtt");
+    let cues = fetch_subtitle_cues(client, track_url).await?;
+    if !cues.is_empty() {
+        return Ok(cues_to_subtitle(&cues, is_vtt));
+    }
+    let target = replace_or_append_fmt(track_url, if is_vtt { "vtt" } else { "srv3" });
+    client
         .get(&target)
         .header("User-Agent", BROWSER_UA)
         .send()
@@ -623,24 +702,14 @@ pub async fn download_subtitle_formatted(
         .map_err(|e| BarqBeamError::Unknown(format!("Subtitle download failed: {}", e)))?
         .text()
         .await
-        .map_err(|e| BarqBeamError::Unknown(format!("Subtitle body failed: {}", e)))?;
-
-    let is_vtt = format.eq_ignore_ascii_case("vtt");
-    if let Ok(json) = serde_json::from_str::<serde_json::Value>(&body) {
-        return Ok(json3_to_subtitle(&json, is_vtt));
-    }
-    Ok(body)
+        .map_err(|e| BarqBeamError::Unknown(format!("Subtitle body failed: {}", e)))
 }
 
-fn json3_to_subtitle(json: &serde_json::Value, is_vtt: bool) -> String {
-    let mut out = String::new();
-    if is_vtt {
-        out.push_str("WEBVTT\n\n");
-    }
+fn json3_to_cues(json: &serde_json::Value) -> Vec<SubtitleCue> {
+    let mut cues = Vec::new();
     let Some(events) = json.get("events").and_then(|v| v.as_array()) else {
-        return out;
+        return cues;
     };
-    let mut idx = 1usize;
     for ev in events {
         let Some(segs) = ev.get("segs").and_then(|v| v.as_array()) else {
             continue;
@@ -656,18 +725,189 @@ fn json3_to_subtitle(json: &serde_json::Value, is_vtt: bool) -> String {
             continue;
         }
         let start_ms = ev.get("tStartMs").and_then(|v| v.as_u64()).unwrap_or(0);
-        let dur_ms = ev.get("dDurationMs").and_then(|v| v.as_u64()).unwrap_or(2000);
+        let dur_ms = ev.get("dDurationMs").and_then(|v| v.as_u64()).unwrap_or(2000).max(100);
         let end_ms = start_ms.saturating_add(dur_ms);
+        cues.push(SubtitleCue {
+            start_ms,
+            end_ms,
+            text: cleaned.to_string(),
+        });
+    }
+    cues
+}
+
+fn parse_srt_ts_ms(raw: &str) -> Option<u64> {
+    let cleaned = raw.trim().replace(',', ".");
+    let mut parts = cleaned.split(':');
+    let a = parts.next()?.parse::<u64>().ok()?;
+    let b = parts.next()?;
+    let c_opt = parts.next();
+    let (h, m, s_ms) = if let Some(c) = c_opt {
+        (a, b.parse::<u64>().ok()?, c)
+    } else {
+        (0, a, b)
+    };
+    let s_clean = s_ms.split_whitespace().next().unwrap_or(s_ms);
+    let (sec_str, ms_str) = s_clean.split_once('.').unwrap_or((s_clean, "0"));
+    let sec = sec_str.parse::<u64>().ok()?;
+    let ms = format!("{:0<3}", &ms_str[..ms_str.len().min(3)]).parse::<u64>().ok()?;
+    Some((h * 3600 + m * 60 + sec) * 1000 + ms)
+}
+
+fn parse_plain_subtitle_cues(body: &str) -> Vec<SubtitleCue> {
+    let mut cues = Vec::new();
+    for block in body.replace("\r\n", "\n").split("\n\n") {
+        let lines: Vec<&str> = block.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+        if lines.is_empty() {
+            continue;
+        }
+        let Some(ts_idx) = lines.iter().position(|l| l.contains("-->")) else {
+            continue;
+        };
+        let Some((lhs, rhs)) = lines[ts_idx].split_once("-->") else {
+            continue;
+        };
+        let (Some(start_ms), Some(end_ms)) = (parse_srt_ts_ms(lhs), parse_srt_ts_ms(rhs)) else {
+            continue;
+        };
+        let text = lines[ts_idx + 1..].join("\n").trim().to_string();
+        if !text.is_empty() && end_ms > start_ms {
+            cues.push(SubtitleCue {
+                start_ms,
+                end_ms,
+                text,
+            });
+        }
+    }
+    cues
+}
+
+/// Parse YouTube `timedtext` XML (`srv3` `<p t="" d=""><s>..</s></p>` or `srv1` `<text start="" dur="">..`).
+pub fn parse_timedtext_xml_cues(xml: &str) -> Vec<SubtitleCue> {
+    use quick_xml::events::Event;
+    use quick_xml::Reader;
+
+    let mut reader = Reader::from_str(xml);
+    reader.config_mut().trim_text(false);
+    let mut cues = Vec::new();
+    let mut cur_start: Option<u64> = None;
+    let mut cur_end: u64 = 0;
+    let mut cur_text = String::new();
+    let mut buf = Vec::new();
+
+    loop {
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(ref e)) => {
+                let name = e.name();
+                if name.as_ref() == b"p" || name.as_ref() == b"text" {
+                    let is_p = name.as_ref() == b"p";
+                    let mut start_ms = 0u64;
+                    let mut dur_ms = 2000u64;
+                    for attr in e.attributes().flatten() {
+                        let k = attr.key.as_ref();
+                        let val = attr.unescape_value().unwrap_or_default();
+                        if is_p {
+                            if k == b"t" {
+                                start_ms = val.parse::<u64>().unwrap_or(0);
+                            } else if k == b"d" {
+                                dur_ms = val.parse::<u64>().unwrap_or(2000).max(100);
+                            }
+                        } else if k == b"start" {
+                            start_ms = (val.parse::<f64>().unwrap_or(0.0) * 1000.0).round() as u64;
+                        } else if k == b"dur" {
+                            dur_ms = ((val.parse::<f64>().unwrap_or(2.0) * 1000.0).round() as u64).max(100);
+                        }
+                    }
+                    cur_start = Some(start_ms);
+                    cur_end = start_ms.saturating_add(dur_ms);
+                    cur_text.clear();
+                }
+            }
+            Ok(Event::Text(e)) => {
+                if cur_start.is_some() {
+                    if let Ok(t) = e.unescape() {
+                        cur_text.push_str(&t);
+                    }
+                }
+            }
+            Ok(Event::End(ref e)) => {
+                let name = e.name();
+                if name.as_ref() == b"p" || name.as_ref() == b"text" {
+                    if let Some(s) = cur_start.take() {
+                        let cleaned = cur_text.trim();
+                        if !cleaned.is_empty() && cur_end > s {
+                            cues.push(SubtitleCue {
+                                start_ms: s,
+                                end_ms: cur_end,
+                                text: cleaned.to_string(),
+                            });
+                        }
+                    }
+                    cur_text.clear();
+                }
+            }
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+        buf.clear();
+    }
+    cues
+}
+
+/// Download a caption track as parsed `(start_ms, end_ms, text)` cues for MP4 `tx3g` muxing.
+pub async fn fetch_subtitle_cues(
+    client: &Client,
+    track_url: &str,
+) -> Result<Vec<SubtitleCue>, BarqBeamError> {
+    let target = replace_or_append_fmt(track_url, "json3");
+    let body = client
+        .get(&target)
+        .header("User-Agent", BROWSER_UA)
+        .send()
+        .await
+        .map_err(|e| BarqBeamError::Unknown(format!("Subtitle download failed: {}", e)))?
+        .text()
+        .await
+        .map_err(|e| BarqBeamError::Unknown(format!("Subtitle body failed: {}", e)))?;
+
+    let trimmed = body.trim_start();
+    if trimmed.is_empty() {
+        return Ok(Vec::new());
+    }
+    if let Ok(json) = serde_json::from_str::<serde_json::Value>(trimmed) {
+        return Ok(json3_to_cues(&json));
+    }
+    if trimmed.starts_with('<') {
+        let xml_cues = parse_timedtext_xml_cues(trimmed);
+        if !xml_cues.is_empty() {
+            return Ok(xml_cues);
+        }
+    }
+    Ok(parse_plain_subtitle_cues(trimmed))
+}
+
+#[derive(Debug, Clone)]
+pub struct SubtitleCue {
+    pub start_ms: u64,
+    pub end_ms: u64,
+    pub text: String,
+}
+
+fn json3_to_subtitle(json: &serde_json::Value, is_vtt: bool) -> String {
+    let mut out = String::new();
+    if is_vtt {
+        out.push_str("WEBVTT\n\n");
+    }
+    for (i, cue) in json3_to_cues(json).into_iter().enumerate() {
         if !is_vtt {
-            out.push_str(&format!("{}\n", idx));
+            out.push_str(&format!("{}\n", i + 1));
         }
         out.push_str(&format!(
             "{} --> {}\n{}\n\n",
-            fmt_ts(start_ms, is_vtt),
-            fmt_ts(end_ms, is_vtt),
-            cleaned
+            fmt_ts(cue.start_ms, is_vtt),
+            fmt_ts(cue.end_ms, is_vtt),
+            cue.text
         ));
-        idx += 1;
     }
     out
 }
@@ -770,5 +1010,32 @@ mod tests {
             extract_mediafire_direct_link(html),
             Some("https://download1234.mediafire.com/xyz/test.zip".to_string())
         );
+    }
+
+    #[test]
+    fn test_replace_or_append_fmt_and_xml_cues() {
+        let srv3 = "https://www.youtube.com/api/timedtext?v=abc&lang=ar&fmt=srv3";
+        assert_eq!(
+            replace_or_append_fmt(srv3, "json3"),
+            "https://www.youtube.com/api/timedtext?v=abc&lang=ar&fmt=json3"
+        );
+        let plain = "https://www.youtube.com/api/timedtext?v=abc&lang=en";
+        assert_eq!(
+            replace_or_append_fmt(plain, "json3"),
+            "https://www.youtube.com/api/timedtext?v=abc&lang=en&fmt=json3"
+        );
+
+        let xml = r#"<?xml version="1.0" encoding="utf-8"?><timedtext format="3"><body>
+            <p t="79" d="5480"><s>يا</s><s t="121"> مساء</s></p>
+            <p t="2589" d="2970" a="1">
+            </p>
+            <p t="2599" d="3000"><s>الفل &amp; الخير</s></p>
+        </body></timedtext>"#;
+        let cues = parse_timedtext_xml_cues(xml);
+        assert_eq!(cues.len(), 2);
+        assert_eq!(cues[0].start_ms, 79);
+        assert_eq!(cues[0].text, "يا مساء");
+        assert_eq!(cues[1].start_ms, 2599);
+        assert_eq!(cues[1].text, "الفل & الخير");
     }
 }

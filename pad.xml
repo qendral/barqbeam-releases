@@ -34,9 +34,9 @@
   </Company_Info>
   <Program_Info>
     <Program_Name>BarqBeam</Program_Name>
-    <Program_Version>1.2.0</Program_Version>
+    <Program_Version>1.4.0</Program_Version>
     <Program_Release_Month>12</Program_Release_Month>
-    <Program_Release_Day>25</Program_Release_Day>
+    <Program_Release_Day>27</Program_Release_Day>
     <Program_Release_Year>2026</Program_Release_Year>
     <Program_Cost_Dollars>0</Program_Cost_Dollars>
     <Program_Cost_Other_Code></Program_Cost_Other_Code>
@@ -46,14 +46,14 @@
     <Program_Install_Support>Install and Uninstall</Program_Install_Support>
     <Program_OS_Support>Win10 x64,Win11 x64</Program_OS_Support>
     <Program_Language>English,Arabic,Persian,ChineseSimplified</Program_Language>
-    <Program_Change_Info>Complete visual refresh with Solar Icons, 2-column New Download composer, Bento Settings cards, 10 new features (SHA-256/MD5 verifier, Keep PC Awake, disk space indicator, MediaFire/Pixeldrain/GoFile resolvers, SoundCloud, Vimeo, YouTube SRT/VTT subtitles, optional clipboard monitor, retry failed &amp; export URL list, auto-subfolder by domain), native Win32 progress popup default (~7 MB active download RAM), WebView2 suspension on minimize, and YouTube Shorts SABR fix.</Program_Change_Info>
+    <Program_Change_Info>Smart ZIP Peek (browse and extract single files from remote ZIP archives over HTTP Range), Alarm-Clock Smart Clip picker with parallel ranged downloads and A/V/subtitle sync, multi-language YouTube dubbed audio tracks, embedded tx3g soft subtitles + synced .srt sidecars for Windows 11 Media Player, pure-Rust BitTorrent engine (v1.3.0), localhost bridge token and If-Range hardening, native Win32 clipboard reader, Open File/Folder fix, and updater auto-relaunch.</Program_Change_Info>
     <Program_Specific_Category>Internet</Program_Specific_Category>
     <Program_Category_Class>Network &amp; Internet::Download Managers</Program_Category_Class>
     <Program_System_Requirements>Windows 10 or Windows 11 (64-bit). WebView2 installs automatically if missing.</Program_System_Requirements>
     <File_Info>
-      <File_Size_Bytes>5788523</File_Size_Bytes>
-      <File_Size_K>5653</File_Size_K>
-      <File_Size_MB>5.52</File_Size_MB>
+      <File_Size_Bytes>6757461</File_Size_Bytes>
+      <File_Size_K>6599</File_Size_K>
+      <File_Size_MB>6.44</File_Size_MB>
     </File_Info>
     <Expire_Info>
       <Has_Expire_Info>N</Has_Expire_Info>
@@ -67,20 +67,22 @@
   </Program_Info>
   <Program_Descriptions>
     <English>
-      <Keywords>download manager,windows,rust,tauri,multi-segment,youtube downloader,hls,dash,browser extension,open source,mit</Keywords>
+      <Keywords>download manager,windows,rust,tauri,multi-segment,youtube downloader,hls,dash,bittorrent,smart clip,zip peek,subtitles,browser extension,open source,mit</Keywords>
       <Char_Desc_45>Open-source Rust download manager for Windows</Char_Desc_45>
-      <Char_Desc_80>Free open-source Windows download manager in Rust with built-in media muxing.</Char_Desc_80>
-      <Char_Desc_250>BarqBeam is a free, MIT open-source Windows download manager in Rust and Tauri v2 with 1-32 HTTP Range segments, native YouTube/HLS/DASH muxing (no FFmpeg/yt-dlp), a browser extension, and ~7 MB active download RAM.</Char_Desc_250>
-      <Char_Desc_450>BarqBeam is a free, open-source (MIT) Windows 10/11 (x64) download manager in Rust and Tauri v2 with zero ads or telemetry. Features 1-32 adaptive HTTP Range segments, pure-Rust MP4/WebM/TS muxing for YouTube (SRT/VTT subtitles), HLS (AES-128), DASH, Vimeo, SoundCloud, MediaFire, Pixeldrain, and GoFile without FFmpeg or yt-dlp, a Chrome/Edge/Brave/Firefox extension, and ~7 MB active download RAM.</Char_Desc_450>
-      <Char_Desc_2000>BarqBeam is a free, open-source (MIT) download manager for Windows 10/11 (x64), built with Rust and Tauri v2. It has no ads, no trial period, no sign-up, and no telemetry, and installs per-user in a ~5.5 MB package without requiring administrator rights.
+      <Char_Desc_80>Free open-source Windows download manager in Rust with media muxing &amp; torrents.</Char_Desc_80>
+      <Char_Desc_250>BarqBeam is a free, MIT open-source Windows download manager in Rust and Tauri v2 with 1-32 HTTP Range segments, YouTube/HLS/DASH muxing (no FFmpeg/yt-dlp), BitTorrent, Smart ZIP Peek, Smart Clip, subtitles, dubbing, and a browser extension.</Char_Desc_250>
+      <Char_Desc_450>BarqBeam is a free, open-source (MIT) Windows 10/11 (x64) download manager in Rust and Tauri v2 (~6.4 MB installer, zero ads/telemetry). Features 1-32 HTTP Range segments, pure-Rust MP4/WebM/TS muxing for YouTube (4K/8K, dubbing, Smart Clip, embedded tx3g + synced .srt subtitles), HLS (AES-128), DASH, BitTorrent, Smart ZIP Peek, MediaFire/Pixeldrain/GoFile resolvers, a browser extension, and ~7 MB active RAM.</Char_Desc_450>
+      <Char_Desc_2000>BarqBeam is a free, open-source (MIT) download manager for Windows 10/11 (x64), built with Rust and Tauri v2. It has no ads, no trial period, no sign-up, and no telemetry, and installs per-user in a ~6.4 MB package without requiring administrator rights.
 
 Key Features:
-- Multi-Segment Acceleration: 1 to 32 adaptive HTTP Range segments with work-stealing, automatic stall recovery, and direct-to-disk writes (no merge pause at the end).
-- Pure-Rust Media &amp; Muxing Engine: Built-in MP4, WebM/EBML, and TS-to-MP4 muxers with zero FFmpeg, Python, or yt-dlp dependencies. Supports YouTube (up to 4K/8K, SABR, and .SRT/.VTT subtitles), HLS with AES-128 decryption, DASH, MEGA, Vimeo, SoundCloud, and playlists.
+- Multi-Segment Acceleration: 1 to 32 adaptive HTTP Range segments with work-stealing, If-Range ETag/Last-Modified pinning, automatic stall recovery, and direct-to-disk writes (no merge pause at the end).
+- Pure-Rust Media &amp; Muxing Engine: Built-in MP4, WebM/EBML, and TS-to-MP4 muxers with zero FFmpeg, Python, or yt-dlp dependencies. Supports YouTube (up to 4K/8K, multi-language dubbed audio, Smart Clip range downloads in parallel, and embedded tx3g + synced .srt/.vtt subtitles), HLS with AES-128 decryption, DASH, MEGA, Vimeo, SoundCloud, and playlists.
+- Pure-Rust BitTorrent Engine: Built-in magnet: and .torrent downloads with selective file download, lazy DHT startup (zero idle overhead), and auto-stop seeding on completion.
+- Smart ZIP Peek: Browse remote ZIP archives over HTTP Range and extract only the files you select (Zip64 + Zip Slip sanitization).
 - Direct File-Host Resolvers: Built-in support for MediaFire, Pixeldrain, and GoFile.
-- Bundled Browser Extension (MV3): Captures adaptive video/audio streams, Shorts, playlists, and highlighted page links across Chrome, Edge, Brave, and Firefox.
+- Bundled Browser Extension (MV3): Captures adaptive video/audio streams, Shorts, playlists, and highlighted page links across Chrome, Edge, Brave, and Firefox over an authenticated localhost bridge.
 - Lightweight Footprint: Closes WebView2 completely when sent to tray and hands active downloads off to a native Win32 GDI progress window (~7 MB total RAM in Task Manager during active downloads). Minimizing suspends WebView2 via TrySuspend().
-- Integrity &amp; Utilities: Streaming SHA-256/MD5 checksum verification, live free disk space indicator, keep PC awake while downloading, optional smart clipboard monitor, optional domain subfolders, queue scheduling with post-completion actions, expired-link refresh on resume, and minisign-verified 8-connection in-app updates.</Char_Desc_2000>
+- Integrity &amp; Utilities: Streaming SHA-256/MD5 checksum verification, live free disk space indicator, keep PC awake while downloading, optional smart clipboard monitor, domain subfolders, queue scheduling with post-completion actions, expired-link refresh on resume, and minisign-verified 8-connection in-app updates with auto-relaunch.</Char_Desc_2000>
     </English>
   </Program_Descriptions>
   <Web_Info>
@@ -92,7 +94,7 @@ Key Features:
       <Application_XML_File_URL>https://raw.githubusercontent.com/qendral/barqbeam-releases/main/pad.xml</Application_XML_File_URL>
     </Application_URLs>
     <Download_URLs>
-      <Primary_Download_URL>https://github.com/qendral/barqbeam-releases/releases/download/v1.2.0/BarqBeam_1.2.0_x64-setup.exe</Primary_Download_URL>
+      <Primary_Download_URL>https://github.com/qendral/barqbeam-releases/releases/download/v1.4.0/BarqBeam_1.4.0_x64-setup.exe</Primary_Download_URL>
       <Secondary_Download_URL>https://github.com/qendral/barqbeam-releases/releases/latest</Secondary_Download_URL>
       <Additional_Download_URL_1></Additional_Download_URL_1>
       <Additional_Download_URL_2></Additional_Download_URL_2>

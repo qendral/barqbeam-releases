@@ -203,7 +203,15 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
     e?.stopPropagation();
     if (isTauri()) {
       try {
-        // Open the destination folder using our custom command
+        if (download.status === "completed") {
+          const filePath = `${download.destination}/${download.filename}`;
+          try {
+            await invoke("show_in_folder", { path: filePath });
+            return;
+          } catch {
+            // Fall through to opening the folder itself if the file was moved
+          }
+        }
         await invoke("open_folder", { path: download.destination });
       } catch (err) {
         console.error("Failed to open folder:", err);
@@ -212,15 +220,14 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
     } else {
       toast.info(t('toasts.openFolderDesktopOnly'));
     }
-  }, [download.destination, t]);
+  }, [download.destination, download.filename, download.status, t]);
 
   const handleOpenFile = useCallback(async (e?: React.MouseEvent) => {
     e?.stopPropagation();
     if (isTauri() && download.status === "completed") {
       try {
-        // Show the file in folder (highlights it)
         const filePath = `${download.destination}/${download.filename}`;
-        await invoke("show_in_folder", { path: filePath });
+        await invoke("open_file", { path: filePath });
       } catch (err) {
         console.error("Failed to open file:", err);
         toast.error(t('toasts.openFileFailed'));
@@ -619,8 +626,17 @@ export function DownloadItem({ download, isFocused = false }: DownloadItemProps)
 
               {/* Primary Identity: Filename + Quiet Dot-Separated Metadata */}
               <div className="flex-1 min-w-0 overflow-hidden">
-                <div className="text-sm font-medium text-foreground truncate" dir="auto">
-                  {download.filename}
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-sm font-medium text-foreground truncate" dir="auto">
+                    {download.filename}
+                  </span>
+                  {(download.url.toLowerCase().startsWith("magnet:") ||
+                    download.url.toLowerCase().startsWith("torrent://") ||
+                    /\.torrent(\?|$)/i.test(download.url)) && (
+                    <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-primary">
+                      {t('newDownload.torrentBadge')}
+                    </span>
+                  )}
                 </div>
                 <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-muted-foreground tabular-nums truncate">
                   <span>

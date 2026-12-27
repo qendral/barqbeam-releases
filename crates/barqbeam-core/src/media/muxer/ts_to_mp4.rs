@@ -868,6 +868,7 @@ pub fn remux_ts_to_mp4(ts_path: &Path, mp4_path: &Path) -> Result<bool, BarqBeam
                     timescale: 90000,
                     width: video_dims.0,
                     height: video_dims.1,
+                    language: None,
                     stsd_payload,
                     samples: v_samples,
                 });
@@ -889,6 +890,7 @@ pub fn remux_ts_to_mp4(ts_path: &Path, mp4_path: &Path) -> Result<bool, BarqBeam
                 timescale: aac_sr.max(8000),
                 width: 0,
                 height: 0,
+                language: None,
                 stsd_payload,
                 samples: audio_samples,
             });

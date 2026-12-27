@@ -153,17 +153,36 @@ function ActiveDownloadItem({
   }, [id, updateStatus, t]);
 
   return (
-    <div className="px-2.5 py-2 rounded-xl bg-background/70 border border-border/70 hover:border-primary/30 transition-colors group min-w-0 overflow-hidden">
-      {/* Filename */}
-      <div className="flex items-center gap-2 mb-1.5 min-w-0 overflow-hidden">
-        <span className="text-xs font-medium truncate flex-1 min-w-0 block" title={filename}>{filename}</span>
-        <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            className="h-6 w-6 rounded-full"
+    <div
+      className={cn(
+        "w-full min-w-0 overflow-hidden px-2.5 py-2 rounded-xl bg-background/75 border border-border/70 border-s-2 transition-colors group",
+        isPaused
+          ? "border-s-amber-500/80 hover:border-amber-500/50"
+          : "border-s-primary hover:border-primary/40"
+      )}
+    >
+      {/* Filename + Always-visible Quick Controls */}
+      <div className="flex items-center gap-1.5 mb-1.5 min-w-0">
+        <span
+          dir="auto"
+          className="text-xs font-medium truncate flex-1 min-w-0 block"
+          title={filename}
+        >
+          {filename}
+        </span>
+        <div className="flex items-center gap-1 shrink-0">
+          <Button
+            variant="ghost"
+            size="icon"
+            className={cn(
+              "h-6 w-6 rounded-lg",
+              isPaused
+                ? "bg-amber-500/15 text-amber-500 hover:bg-amber-500/25 hover:text-amber-500"
+                : "bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary"
+            )}
             onClick={handlePauseResume}
             title={isPaused ? t('common.resume') : t('common.pause')}
+            aria-label={isPaused ? t('common.resume') : t('common.pause')}
           >
             {isPaused ? (
               <Play className="h-3 w-3" />
@@ -171,12 +190,13 @@ function ActiveDownloadItem({
               <Pause className="h-3 w-3" />
             )}
           </Button>
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            className="h-6 w-6 rounded-full hover:text-destructive"
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-6 w-6 rounded-lg text-muted-foreground/70 hover:text-destructive hover:bg-destructive/10"
             onClick={handleCancel}
             title={t('common.cancel')}
+            aria-label={t('common.cancel')}
           >
             <X className="h-3 w-3" />
           </Button>
@@ -184,12 +204,17 @@ function ActiveDownloadItem({
       </div>
 
       {/* Progress */}
-      <Progress value={progress} className="h-1.5 rounded-full" />
+      <Progress
+        value={Math.min(100, Math.max(0, progress))}
+        className={cn("h-1.5 rounded-full", isPaused && "[&>div]:bg-amber-500")}
+      />
 
       {/* Stats */}
-      <div className="flex items-center justify-between mt-1.5 text-[10px] tabular-nums text-muted-foreground">
-        <span className="flex-shrink-0 font-medium">{Math.round(progress)}%</span>
-        <span className={cn("truncate ms-2", isPaused ? "text-amber-500" : "text-primary")}>
+      <div className="flex items-center justify-between gap-2 mt-1.5 text-[10px] tabular-nums text-muted-foreground min-w-0">
+        <span className="shrink-0 font-semibold text-foreground/80">
+          {Math.round(progress)}%
+        </span>
+        <span className={cn("truncate font-medium", isPaused ? "text-amber-500" : "text-primary")}>
           {isPaused ? t('status.paused') : formatSpeed(speed)}
         </span>
       </div>

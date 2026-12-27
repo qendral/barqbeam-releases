@@ -73,10 +73,10 @@ export function generateId(): string {
 }
 
 /**
- * Parse URLs from text
+ * Parse URLs (HTTP/HTTPS and magnet links) from text
  */
 export function parseUrls(text: string): string[] {
-  const urlRegex = /https?:\/\/[^\s<>"{}|\\^`[\]]+/gi;
+  const urlRegex = /(?:https?:\/\/|magnet:\?)[^\s<>"{}|\\^`[\]]+/gi;
   const matches = text.match(urlRegex);
   return matches ? [...new Set(matches)] : [];
 }

@@ -420,9 +420,14 @@ impl SabrTrackState {
         }
     }
 
-    fn is_done(&self) -> bool {
+    fn is_done(&self, clip_end_ms: Option<i64>) -> bool {
         if self.eof {
             return true;
+        }
+        if let Some(end_ms) = clip_end_ms {
+            if self.dur_ms >= end_ms.saturating_add(6000) {
+                return true;
+            }
         }
         if let Some(tot) = self.total_segs {
             if tot > 0 && (self.contiguous_end_seg as i64) >= tot {
@@ -559,8 +564,12 @@ pub async fn download_sabr_tracks(
     spec: &SabrStreamRequest,
     work_dir: &Path,
     extra_headers: &[(String, String)],
+    clip_end_sec: Option<f64>,
     cancel_token: &AtomicBool,
 ) -> Result<(Option<PathBuf>, Option<PathBuf>, u64), BarqBeamError> {
+    let clip_end_ms = clip_end_sec
+        .filter(|e| e.is_finite() && *e >= 0.0)
+        .map(|e| (e * 1000.0).round() as i64);
     let mut ucfg_bytes = b64_decode_any(&spec.ustreamer_config).ok_or_else(|| {
         BarqBeamError::InvalidOperation("Invalid base64 in SABR ustreamer_config".to_string())
     })?;
@@ -648,11 +657,11 @@ pub async fn download_sabr_tracks(
 
         let v_done = v_itag
             .and_then(|it| tracks.get(&it))
-            .map(|t| t.is_done())
+            .map(|t| t.is_done(clip_end_ms))
             .unwrap_or(true);
         let a_done = a_itag
             .and_then(|it| tracks.get(&it))
-            .map(|t| t.is_done())
+            .map(|t| t.is_done(clip_end_ms))
             .unwrap_or(true);
         if v_done && a_done {
             break;
@@ -1255,7 +1264,7 @@ pub async fn download_sabr_tracks(
     }
 
     let is_track_complete = |t: &SabrTrackState| {
-        t.is_done() || (t.total_segs.is_none() && t.bytes_written > 0)
+        t.is_done(clip_end_ms) || (t.total_segs.is_none() && t.bytes_written > 0)
     };
     let v_complete = v_itag
         .and_then(|it| tracks.get(&it))

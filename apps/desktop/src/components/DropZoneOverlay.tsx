@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Download, Link } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useUIStore } from '@/stores/ui';
+import { setPendingTorrentFile } from '@/lib/events';
 import { extractUrlsFromDataTransfer } from '@/lib/url-intake';
 
 interface DropZoneOverlayProps {
@@ -76,13 +77,34 @@ export function DropZoneOverlay({ onDrop }: DropZoneOverlayProps) {
       }
     };
 
-    const handleDrop = (e: DragEvent) => {
+    const handleDrop = async (e: DragEvent) => {
       if (isInternalDrag) return;
       // preventDefault cancels the native drop action (e.g. inserting the URL
       // into a focused <input> when a dialog is open), so the link is handled
       // by our pipeline instead of being swallowed by the field.
       e.preventDefault();
       resetOverlay();
+
+      const files = Array.from(e.dataTransfer?.files || []);
+      const torrentFile = files.find((f) => f.name.toLowerCase().endsWith('.torrent'));
+      if (torrentFile) {
+        try {
+          const buf = new Uint8Array(await torrentFile.arrayBuffer());
+          let binary = '';
+          const chunk = 0x8000;
+          for (let i = 0; i < buf.length; i += chunk) {
+            binary += String.fromCharCode(...buf.subarray(i, i + chunk));
+          }
+          setPendingTorrentFile({
+            name: torrentFile.name,
+            base64: btoa(binary),
+          });
+          useUIStore.getState().routeUrlIntake(1);
+          return;
+        } catch (err) {
+          console.error('[BarqBeam] Failed to read dropped .torrent file:', err);
+        }
+      }
 
       const urls = extractUrlsFromDataTransfer(e.dataTransfer);
 

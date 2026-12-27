@@ -10,6 +10,7 @@ import { useSettingsStore } from "@/stores/settings";
 import { useShallow } from "zustand/react/shallow";
 import { parseUrls } from "@/lib/utils";
 import { setPendingClipboardUrls } from "@/lib/events";
+import { readClipboardText } from "@/lib/clipboard";
 
 // Check if we're in Tauri context
 const isTauri = () => typeof window !== 'undefined' && (window as any).__TAURI_INTERNALS__ !== undefined;
@@ -110,7 +111,7 @@ export function useKeyboardShortcuts() {
       metaKey: true,
       action: async () => {
         try {
-          const text = await navigator.clipboard.readText();
+          const text = await readClipboardText();
           const urls = parseUrls(text);
           if (urls.length === 0) return;
           

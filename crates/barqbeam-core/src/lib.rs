@@ -18,6 +18,8 @@ mod error;
 pub mod filename;
 pub mod media;
 pub mod playlist;
+pub mod torrent;
+pub mod zip_peek;
 mod queue;
 mod scheduler;
 mod storage;
@@ -88,6 +90,8 @@ pub struct BarqBeamCore {
     /// Active HLS/DASH download tasks (keyed by download UUID).
     /// Used for pause/cancel — abort_handle kills all in-flight segment requests.
     hls_tasks: Arc<RwLock<HashMap<Uuid, HlsTaskHandle>>>,
+    /// Lazy BitTorrent session manager (`librqbit`). Zero overhead until first torrent is added.
+    pub torrent_manager: Arc<crate::torrent::TorrentManager>,
 }
 
 impl BarqBeamCore {
@@ -121,6 +125,8 @@ impl BarqBeamCore {
         // Initialize scheduler
         let scheduler = Arc::new(QueueScheduler::new(queue_manager.clone(), event_tx.clone()));
         
+        let torrent_manager = Arc::new(crate::torrent::TorrentManager::new(data_dir));
+
         let core = Self {
             download_manager,
             queue_manager,
@@ -129,6 +135,7 @@ impl BarqBeamCore {
             settings: Arc::new(RwLock::new(settings)),
             event_tx,
             hls_tasks: Arc::new(RwLock::new(HashMap::new())),
+            torrent_manager,
         };
         
         // Start the scheduler background task
@@ -354,6 +361,23 @@ impl BarqBeamCore {
                 .await;
         }
 
+        // Safety net: redirect torrent / magnet URLs to Pure-Rust BitTorrent engine.
+        if crate::torrent::is_torrent_download_url(url) {
+            return self
+                .add_torrent_download(
+                    Some(url),
+                    None,
+                    destination,
+                    queue_id,
+                    category_id,
+                    None,
+                    None,
+                    None,
+                    auto_start,
+                )
+                .await;
+        }
+
         // Validate URL
         let parsed_url = url::Url::parse(url)
             .map_err(|_| BarqBeamError::InvalidUrl(url.to_string()))?;
@@ -443,8 +467,24 @@ impl BarqBeamCore {
         self.download_manager.db().load_all_downloads().await
     }
     
-    /// Pause a download (works for both regular and HLS/DASH downloads)
+    /// Pause a download (works for regular, HLS/DASH, and BitTorrent downloads)
     pub async fn pause_download(&self, id: Uuid) -> Result<(), BarqBeamError> {
+        if self.torrent_manager.pause(id).await? {
+            if let Ok(dl) = self.get_download(id).await {
+                if dl.status != DownloadStatus::Completed {
+                    self.download_manager
+                        .db()
+                        .update_download_status(id, DownloadStatus::Paused, None)
+                        .await?;
+                    self.emit(CoreEvent::DownloadStatusChanged {
+                        id,
+                        status: DownloadStatus::Paused,
+                        error: None,
+                    });
+                }
+            }
+            return Ok(());
+        }
         // Check if this is an active HLS streaming download
         if let Some(task) = self.hls_tasks.write().await.remove(&id) {
             // 1. Signal the cancel flag (cooperative)
@@ -600,27 +640,68 @@ impl BarqBeamCore {
     pub async fn resume_download(&self, id: Uuid) -> Result<(), BarqBeamError> {
         let mut download = self.get_download(id).await?;
 
-        // ── Streaming / Dual-track MediaJob guard ───────────────────────
+        if self.torrent_manager.has_persisted_meta(id)
+            || crate::torrent::is_torrent_download_url(&download.url)
+        {
+            let queue = self.queue_manager.get_queue(download.queue_id).await;
+            let effective_speed_limit = download
+                .speed_limit
+                .or_else(|| queue.as_ref().and_then(|q| q.speed_limit));
+            return self
+                .torrent_manager
+                .start_or_resume(
+                    &mut download,
+                    self.download_manager.db(),
+                    &self.event_tx,
+                    None,
+                    None,
+                    None,
+                    effective_speed_limit,
+                )
+                .await;
+        }
+
+        // ── Smart ZIP Peek guard ────────────────────────────────────────
+        if let Some(zjob) = crate::zip_peek::load_job(&download.destination, id) {
+            if self.hls_tasks.read().await.contains_key(&id) {
+                debug!("[resume] ZIP peek job {} already active, skipping", id);
+                return Ok(());
+            }
+            self.spawn_zip_peek_task(download, zjob).await?;
+            return Ok(());
+        }
+
+        // ── Streaming / Dual-track / Clipped MediaJob guard ──────────────
         if let Some(mut job) = crate::media::pipeline::load_media_job(&download.destination, id) {
             if self.hls_tasks.read().await.contains_key(&id) {
                 debug!("[resume] Media job {} already active, skipping", id);
                 return Ok(());
             }
             self.refresh_media_job_if_needed(&mut download, &mut job).await;
-            info!("[resume] Routing dual-track/direct media job {} back to media pipeline", id);
+            info!("[resume] Routing media job {} back to media pipeline", id);
+            let proto = match job.protocol.to_ascii_lowercase().as_str() {
+                "hls" => barqbeam_types::MediaProtocol::Hls,
+                "dash" => barqbeam_types::MediaProtocol::Dash,
+                _ => barqbeam_types::MediaProtocol::Direct,
+            };
             let _dl = self
                 .download_media_stream_with_id(
                     Some(id),
                     &job.video_url,
-                    barqbeam_types::MediaProtocol::Direct,
+                    proto,
                     job.audio_url,
-                    None,
+                    job.variant_index,
                     Some(download.filename.clone()),
                     None,
                     download.cookies.clone(),
                     job.page_url.or_else(|| download.page_url.clone()),
                     job.headers.or_else(|| download.headers.clone()),
                     Some(download.destination.clone()),
+                    job.clip_start_sec,
+                    job.clip_end_sec,
+                    job.audio_only,
+                    job.subtitle_url,
+                    job.subtitle_lang,
                     true,
                 )
                 .await?;
@@ -647,6 +728,11 @@ impl BarqBeamCore {
                     download.page_url.clone(),
                     download.headers.clone(),
                     Some(download.destination.clone()),
+                    None,
+                    None,
+                    false,
+                    None,
+                    None,
                     true,
                 )
                 .await?;
@@ -686,8 +772,24 @@ impl BarqBeamCore {
         Ok(())
     }
     
-    /// Cancel a download (works for both regular and HLS/DASH downloads)
+    /// Cancel a download (works for regular, HLS/DASH, and BitTorrent downloads)
     pub async fn cancel_download(&self, id: Uuid) -> Result<(), BarqBeamError> {
+        if self.torrent_manager.cancel_or_delete(id, true, false).await? {
+            if let Ok(dl) = self.get_download(id).await {
+                if dl.status != DownloadStatus::Completed {
+                    self.download_manager
+                        .db()
+                        .update_download_status(id, DownloadStatus::Cancelled, None)
+                        .await?;
+                    self.emit(CoreEvent::DownloadStatusChanged {
+                        id,
+                        status: DownloadStatus::Cancelled,
+                        error: None,
+                    });
+                }
+            }
+            return Ok(());
+        }
         // Check if there's an active HLS task — abort it forcefully
         if let Some(task) = self.hls_tasks.write().await.remove(&id) {
             task.cancel.store(true, Ordering::Release);
@@ -793,23 +895,66 @@ impl BarqBeamCore {
     pub async fn retry_download(&self, id: Uuid) -> Result<(), BarqBeamError> {
         let mut download = self.get_download(id).await?;
 
-        // ── Streaming / Dual-track MediaJob guard ───────────────────────
+        if self.torrent_manager.has_persisted_meta(id)
+            || crate::torrent::is_torrent_download_url(&download.url)
+        {
+            download.retry_count += 1;
+            download.error = None;
+            let queue = self.queue_manager.get_queue(download.queue_id).await;
+            let effective_speed_limit = download
+                .speed_limit
+                .or_else(|| queue.as_ref().and_then(|q| q.speed_limit));
+            return self
+                .torrent_manager
+                .start_or_resume(
+                    &mut download,
+                    self.download_manager.db(),
+                    &self.event_tx,
+                    None,
+                    None,
+                    None,
+                    effective_speed_limit,
+                )
+                .await;
+        }
+
+        // ── Smart ZIP Peek guard ────────────────────────────────────────
+        if let Some(zjob) = crate::zip_peek::load_job(&download.destination, id) {
+            if self.hls_tasks.read().await.contains_key(&id) {
+                debug!("[resume] ZIP peek job {} already active, skipping", id);
+                return Ok(());
+            }
+            self.spawn_zip_peek_task(download, zjob).await?;
+            return Ok(());
+        }
+
+        // ── Streaming / Dual-track / Clipped MediaJob guard ──────────────
         if let Some(mut job) = crate::media::pipeline::load_media_job(&download.destination, id) {
             self.refresh_media_job_if_needed(&mut download, &mut job).await;
-            info!("[retry] Routing dual-track/direct media job {} back to media pipeline", id);
+            info!("[retry] Routing media job {} back to media pipeline", id);
+            let proto = match job.protocol.to_ascii_lowercase().as_str() {
+                "hls" => barqbeam_types::MediaProtocol::Hls,
+                "dash" => barqbeam_types::MediaProtocol::Dash,
+                _ => barqbeam_types::MediaProtocol::Direct,
+            };
             let _dl = self
                 .download_media_stream_with_id(
                     Some(id),
                     &job.video_url,
-                    barqbeam_types::MediaProtocol::Direct,
+                    proto,
                     job.audio_url,
-                    None,
+                    job.variant_index,
                     Some(download.filename.clone()),
                     None,
                     download.cookies.clone(),
                     job.page_url.or_else(|| download.page_url.clone()),
                     job.headers.or_else(|| download.headers.clone()),
                     Some(download.destination.clone()),
+                    job.clip_start_sec,
+                    job.clip_end_sec,
+                    job.audio_only,
+                    job.subtitle_url,
+                    job.subtitle_lang,
                     true,
                 )
                 .await?;
@@ -831,6 +976,11 @@ impl BarqBeamCore {
                     download.page_url.clone(),
                     download.headers.clone(),
                     Some(download.destination.clone()),
+                    None,
+                    None,
+                    false,
+                    None,
+                    None,
                     true,
                 )
                 .await?;
@@ -897,6 +1047,21 @@ impl BarqBeamCore {
     
     /// Delete a download
     pub async fn delete_download(&self, id: Uuid, delete_file: bool) -> Result<(), BarqBeamError> {
+        if self.torrent_manager.cancel_or_delete(id, delete_file, true).await? {
+            if delete_file {
+                if let Ok(dl) = self.get_download(id).await {
+                    let target = dl.destination.join(&dl.filename);
+                    if target.is_dir() {
+                        let _ = tokio::fs::remove_dir_all(&target).await;
+                    } else if target.is_file() {
+                        let _ = tokio::fs::remove_file(&target).await;
+                    }
+                }
+            }
+            self.download_manager.db().delete_download(id).await?;
+            self.emit(CoreEvent::DownloadRemoved { id });
+            return Ok(());
+        }
         if let Some(task) = self.hls_tasks.write().await.remove(&id) {
             task.cancel.store(true, Ordering::Release);
             task.abort_handle.abort();
@@ -1131,14 +1296,207 @@ impl BarqBeamCore {
         Ok(())
     }
     
+    /// Probe a `.torrent` byte slice, `.torrent` URL, or `magnet:` URI.
+    pub async fn probe_torrent(
+        &self,
+        url: Option<&str>,
+        torrent_bytes: Option<&[u8]>,
+    ) -> Result<barqbeam_types::TorrentProbeInfo, BarqBeamError> {
+        self.torrent_manager
+            .probe_torrent(url, torrent_bytes, self.download_manager.client())
+            .await
+    }
+
+    /// Add and optionally start a BitTorrent download from a magnet URI, `.torrent` URL, or `.torrent` file bytes.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn add_torrent_download(
+        &self,
+        url: Option<&str>,
+        torrent_bytes: Option<Vec<u8>>,
+        destination: PathBuf,
+        queue_id: Uuid,
+        category_id: Option<Uuid>,
+        filename: Option<String>,
+        total_size: Option<u64>,
+        only_files: Option<Vec<usize>>,
+        auto_start: bool,
+    ) -> Result<Download, BarqBeamError> {
+        let trimmed_url = url.map(str::trim).filter(|s| !s.is_empty());
+
+        let mut resolved_bytes = torrent_bytes;
+        if resolved_bytes.is_none() {
+            if let Some(u) = trimmed_url {
+                if crate::torrent::is_torrent_file_url(u) {
+                    let resp = self
+                        .download_manager
+                        .client()
+                        .get(u)
+                        .timeout(std::time::Duration::from_secs(15))
+                        .send()
+                        .await?;
+                    if !resp.status().is_success() {
+                        return Err(BarqBeamError::ServerError {
+                            status: resp.status().as_u16(),
+                            message: format!("Failed to fetch .torrent file (HTTP {})", resp.status()),
+                        });
+                    }
+                    resolved_bytes = Some(resp.bytes().await?.to_vec());
+                }
+            }
+        }
+
+        let mut parsed_info_hash: Option<String> = None;
+        let mut parsed_name: Option<String> = None;
+        let mut parsed_size: Option<u64> = None;
+        let mut file_count: Option<usize> = None;
+
+        if let Some(ref bytes) = resolved_bytes {
+            let parsed = crate::torrent::parse_torrent_bytes(bytes)?;
+            parsed_info_hash = Some(parsed.info_hash);
+            parsed_name = Some(parsed.name);
+            file_count = Some(parsed.files.len());
+            if let Some(ref sel) = only_files {
+                let set: std::collections::HashSet<usize> = sel.iter().copied().collect();
+                let sel_sum: u64 = parsed
+                    .files
+                    .iter()
+                    .filter(|f| set.contains(&f.index))
+                    .map(|f| f.size)
+                    .sum();
+                parsed_size = Some(sel_sum);
+            } else {
+                parsed_size = Some(parsed.total_size);
+            }
+        } else if let Some(u) = trimmed_url {
+            parsed_info_hash = crate::torrent::extract_magnet_info_hash(u);
+            parsed_name = crate::torrent::extract_magnet_display_name(u);
+        }
+
+        let record_url = if let Some(u) = trimmed_url {
+            if crate::torrent::is_magnet_url(u) || crate::torrent::is_torrent_file_url(u) || u.starts_with("torrent://") {
+                u.to_string()
+            } else if let Some(ref ih) = parsed_info_hash {
+                format!("torrent://{}", ih)
+            } else {
+                u.to_string()
+            }
+        } else if let Some(ref ih) = parsed_info_hash {
+            format!("torrent://{}", ih)
+        } else {
+            return Err(BarqBeamError::InvalidUrl(
+                "No magnet URL or .torrent data provided".to_string(),
+            ));
+        };
+
+        let raw_name = filename
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(crate::torrent::sanitize_torrent_name)
+            .or_else(|| parsed_name.map(|s| crate::torrent::sanitize_torrent_name(&s)))
+            .unwrap_or_else(|| "Torrent Download".to_string());
+
+        let unique_filename =
+            Self::get_unique_filename(&destination, &raw_name, self.download_manager.db(), None).await;
+
+        let mut download = Download::new(record_url.clone(), destination.clone(), queue_id);
+        download.category_id = category_id;
+        download.filename = unique_filename.clone();
+        download.size = total_size.filter(|&s| s > 0).or(parsed_size.filter(|&s| s > 0));
+        download.status = DownloadStatus::Queued;
+        download.supports_range = true;
+
+        let torrent_file_path = if let Some(ref bytes) = resolved_bytes {
+            self.torrent_manager.save_torrent_bytes(download.id, bytes).ok()
+        } else {
+            None
+        };
+
+        let output_folder = crate::torrent::TorrentManager::resolve_output_folder(
+            &destination,
+            &unique_filename,
+            file_count,
+        );
+        let meta = crate::torrent::PersistedTorrentMeta {
+            download_id: download.id,
+            info_hash: parsed_info_hash,
+            magnet_url: crate::torrent::is_magnet_url(&record_url).then(|| record_url.clone()),
+            torrent_file_path,
+            only_files: only_files.clone(),
+            output_folder,
+            file_count,
+        };
+        let _ = self.torrent_manager.save_meta(&meta);
+
+        self.download_manager.db().upsert_download(&download).await?;
+        self.emit(CoreEvent::DownloadAdded {
+            download: download.clone(),
+        });
+
+        if auto_start {
+            let core = self.clone();
+            let mut dl_clone = download.clone();
+            let queue = self.queue_manager.get_queue(queue_id).await;
+            let effective_speed_limit = dl_clone
+                .speed_limit
+                .or_else(|| queue.as_ref().and_then(|q| q.speed_limit));
+            tokio::spawn(async move {
+                if let Err(e) = core
+                    .torrent_manager
+                    .start_or_resume(
+                        &mut dl_clone,
+                        core.download_manager.db(),
+                        &core.event_tx,
+                        resolved_bytes,
+                        only_files,
+                        file_count,
+                        effective_speed_limit,
+                    )
+                    .await
+                {
+                    tracing::warn!("Failed to auto-start torrent download {}: {}", dl_clone.id, e);
+                    let _ = core
+                        .download_manager
+                        .db()
+                        .update_download_status(
+                            dl_clone.id,
+                            DownloadStatus::Failed,
+                            Some(e.to_string()),
+                        )
+                        .await;
+                    core.emit(CoreEvent::DownloadStatusChanged {
+                        id: dl_clone.id,
+                        status: DownloadStatus::Failed,
+                        error: Some(e.to_string()),
+                    });
+                }
+            });
+        }
+
+        Ok(download)
+    }
+
     /// Pause all downloads
     pub async fn pause_all_downloads(&self) -> Result<(), BarqBeamError> {
+        for tid in self.torrent_manager.active_ids().await {
+            let _ = self.pause_download(tid).await;
+        }
+        let hls_ids: Vec<Uuid> = self.hls_tasks.read().await.keys().copied().collect();
+        for hid in hls_ids {
+            let _ = self.pause_download(hid).await;
+        }
         self.download_manager.pause_all().await
     }
 
     /// Resume all paused or queued downloads
     pub async fn resume_all_downloads(&self) -> Result<(), BarqBeamError> {
-        self.download_manager.resume_all().await
+        let all = self.download_manager.db().load_all_downloads().await?;
+        for dl in all {
+            if dl.status == DownloadStatus::Paused {
+                let _ = self.resume_download(dl.id).await;
+            }
+        }
+        Ok(())
     }
     
     // ========================================================================
@@ -1472,6 +1830,212 @@ impl BarqBeamCore {
         .await
     }
 
+    /// Inspect a remote `.zip` archive via HTTP `Range` without downloading the full archive.
+    pub async fn probe_remote_zip(
+        &self,
+        url: &str,
+        cookies: Option<String>,
+        headers: Option<HashMap<String, String>>,
+    ) -> Result<barqbeam_types::RemoteZipProbeInfo, BarqBeamError> {
+        crate::zip_peek::probe_remote_zip(
+            self.download_manager.client(),
+            url,
+            cookies.as_deref(),
+            headers.as_ref(),
+        )
+        .await
+    }
+
+    async fn spawn_zip_peek_task(
+        &self,
+        mut download: Download,
+        job: crate::zip_peek::ZipPeekJob,
+    ) -> Result<(), BarqBeamError> {
+        download.status = DownloadStatus::Downloading;
+        download.error = None;
+        self.download_manager.db().upsert_download(&download).await?;
+        self.emit(CoreEvent::DownloadStatusChanged {
+            id: download.id,
+            status: DownloadStatus::Downloading,
+            error: None,
+        });
+
+        let download_id = download.id;
+        let destination = download.destination.clone();
+        let initial_filename = download.filename.clone();
+        let client = self.download_manager.client().clone();
+        let cancel_token = Arc::new(AtomicBool::new(false));
+        let cancel_for_task = cancel_token.clone();
+        let core = self.clone();
+
+        let join_handle = tokio::spawn(async move {
+            let result = crate::zip_peek::execute_zip_peek_download(
+                &core,
+                download_id,
+                &client,
+                &job.url,
+                &job.entries,
+                &destination,
+                &job.folder_stem,
+                job.cookies.as_deref(),
+                job.headers.as_ref(),
+                &cancel_for_task,
+            )
+            .await;
+
+            core.hls_tasks.write().await.remove(&download_id);
+
+            match result {
+                Ok((final_path, total_bytes)) => {
+                    crate::zip_peek::remove_job(&destination, download_id);
+                    let final_filename = final_path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or(&initial_filename)
+                        .to_string();
+                    if let Ok(Some(mut dl)) = core.download_manager.db().load_download(download_id).await {
+                        dl.filename = final_filename;
+                        dl.size = Some(total_bytes);
+                        dl.downloaded = total_bytes;
+                        dl.status = DownloadStatus::Completed;
+                        dl.completed_at = Some(chrono::Utc::now());
+                        dl.error = None;
+                        let _ = core.download_manager.db().upsert_download(&dl).await;
+                        core.emit(CoreEvent::DownloadUpdated { download: dl });
+                    }
+                    core.emit(CoreEvent::DownloadProgress {
+                        id: download_id,
+                        downloaded: total_bytes,
+                        total: Some(total_bytes),
+                        speed: 0,
+                        eta: Some(0),
+                    });
+                    core.emit(CoreEvent::DownloadStatusChanged {
+                        id: download_id,
+                        status: DownloadStatus::Completed,
+                        error: None,
+                    });
+                }
+                Err(e) => {
+                    let msg = e.to_string();
+                    if msg.contains("cancelled") || msg.contains("paused") {
+                        info!("ZIP peek download stopped by user: {}", msg);
+                    } else {
+                        let _ = core
+                            .download_manager
+                            .db()
+                            .update_download_status(download_id, DownloadStatus::Failed, Some(msg.clone()))
+                            .await;
+                        core.emit(CoreEvent::DownloadStatusChanged {
+                            id: download_id,
+                            status: DownloadStatus::Failed,
+                            error: Some(msg),
+                        });
+                    }
+                }
+            }
+        });
+
+        self.hls_tasks.write().await.insert(
+            download_id,
+            HlsTaskHandle {
+                cancel: cancel_token,
+                abort_handle: join_handle.abort_handle(),
+            },
+        );
+        Ok(())
+    }
+
+    /// Extract selected entries from a remote `.zip` archive via HTTP `Range`.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn start_zip_peek_download(
+        &self,
+        url: &str,
+        entries: Vec<barqbeam_types::RemoteZipEntry>,
+        destination: PathBuf,
+        queue_id: Uuid,
+        category_id: Option<Uuid>,
+        filename: Option<String>,
+        cookies: Option<String>,
+        headers: Option<HashMap<String, String>>,
+        auto_start: bool,
+    ) -> Result<Download, BarqBeamError> {
+        if entries.is_empty() {
+            return Err(BarqBeamError::InvalidOperation(
+                "Select at least one file from the ZIP archive".to_string(),
+            ));
+        }
+
+        tokio::fs::create_dir_all(&destination).await?;
+
+        let raw_display_name = if entries.len() == 1 {
+            crate::zip_peek::sanitize_zip_entry_path(&entries[0].path)
+                .and_then(|p| p.file_name().map(|n| n.to_string_lossy().to_string()))
+                .unwrap_or_else(|| "extracted_file".to_string())
+        } else {
+            let base = filename
+                .as_deref()
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .unwrap_or("archive.zip");
+            let stripped = base
+                .strip_suffix(".zip")
+                .or_else(|| base.strip_suffix(".ZIP"))
+                .unwrap_or(base)
+                .trim();
+            if stripped.is_empty() {
+                "extracted_zip".to_string()
+            } else {
+                stripped.to_string()
+            }
+        };
+
+        let unique_filename = Self::get_unique_filename(
+            &destination,
+            &raw_display_name,
+            self.download_manager.db(),
+            None,
+        )
+        .await;
+        let est_size: u64 = entries
+            .iter()
+            .fold(0u64, |acc, e| acc.saturating_add(e.uncompressed_size));
+
+        let mut download = Download::new(url.to_string(), destination.clone(), queue_id);
+        download.category_id = category_id;
+        download.filename = unique_filename.clone();
+        download.size = (est_size > 0).then_some(est_size);
+        download.downloaded = 0;
+        download.status = if auto_start {
+            DownloadStatus::Downloading
+        } else {
+            DownloadStatus::Queued
+        };
+        download.supports_range = true;
+        download.cookies = cookies.clone();
+        download.headers = headers.clone();
+
+        let job = crate::zip_peek::ZipPeekJob {
+            url: url.to_string(),
+            entries,
+            folder_stem: unique_filename,
+            cookies,
+            headers,
+        };
+        crate::zip_peek::save_job(&destination, download.id, &job)?;
+
+        self.download_manager.db().upsert_download(&download).await?;
+        self.emit(CoreEvent::DownloadAdded {
+            download: download.clone(),
+        });
+
+        if auto_start {
+            self.spawn_zip_peek_task(download.clone(), job).await?;
+        }
+
+        Ok(download)
+    }
+
     /// Download an HLS or DASH stream (backwards-compatible helper).
     pub async fn download_hls_stream(
         &self,
@@ -1520,6 +2084,49 @@ impl BarqBeamCore {
         destination: Option<PathBuf>,
         auto_start: bool,
     ) -> Result<Download, BarqBeamError> {
+        self.download_media_stream_with_options(
+            master_url,
+            protocol,
+            audio_url,
+            variant_index,
+            filename,
+            page_title,
+            cookies,
+            referrer,
+            headers,
+            destination,
+            None,
+            None,
+            false,
+            None,
+            None,
+            auto_start,
+        )
+        .await
+    }
+
+    /// Download HLS, DASH, or Direct media with optional Smart Clip (`clip_start_sec..clip_end_sec`),
+    /// 1-click Audio-Only extraction, and embedded MP4 `tx3g` subtitles.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn download_media_stream_with_options(
+        &self,
+        master_url: &str,
+        protocol: barqbeam_types::MediaProtocol,
+        audio_url: Option<String>,
+        variant_index: Option<usize>,
+        filename: Option<String>,
+        page_title: Option<String>,
+        cookies: Option<String>,
+        referrer: Option<String>,
+        headers: Option<HashMap<String, String>>,
+        destination: Option<PathBuf>,
+        clip_start_sec: Option<f64>,
+        clip_end_sec: Option<f64>,
+        audio_only: bool,
+        subtitle_url: Option<String>,
+        subtitle_lang: Option<String>,
+        auto_start: bool,
+    ) -> Result<Download, BarqBeamError> {
         self.download_media_stream_with_id(
             None,
             master_url,
@@ -1532,6 +2139,11 @@ impl BarqBeamCore {
             referrer,
             headers,
             destination,
+            clip_start_sec,
+            clip_end_sec,
+            audio_only,
+            subtitle_url,
+            subtitle_lang,
             auto_start,
         )
         .await
@@ -1551,21 +2163,29 @@ impl BarqBeamCore {
         referrer: Option<String>,
         headers: Option<HashMap<String, String>>,
         destination_override: Option<PathBuf>,
+        clip_start_sec: Option<f64>,
+        clip_end_sec: Option<f64>,
+        audio_only: bool,
+        subtitle_url: Option<String>,
+        subtitle_lang: Option<String>,
         auto_start: bool,
     ) -> Result<Download, BarqBeamError> {
+        let clip = crate::media::ClipRange::from_options(clip_start_sec, clip_end_sec)?;
         let http_client = self.download_manager.client().clone();
-        let (out_filename, extra_headers, video_specs, audio_specs_opt) =
+        let (out_filename, extra_headers, video_specs, audio_specs_opt, video_base_sec, audio_base_sec) =
             crate::media::pipeline::prepare_media_plan(
                 &http_client,
                 master_url,
                 protocol,
-                audio_url,
+                audio_url.clone(),
                 variant_index,
                 filename,
                 page_title,
                 cookies.clone(),
                 referrer.clone(),
                 headers.clone(),
+                clip,
+                audio_only,
             )
             .await?;
 
@@ -1671,33 +2291,54 @@ impl BarqBeamCore {
             (download, unique_filename)
         };
 
-        // Persist dual-track/YouTube direct job metadata so Pause -> Resume / Retry
-        // never drops the companion audio track or loses completed chunk state.
+        // Persist job metadata so Pause -> Resume / Retry never drops companion tracks,
+        // clip boundaries, or audio-only extraction mode.
         let download_id = download.id;
-        if protocol == barqbeam_types::MediaProtocol::Direct {
-            let v_url_save = video_specs
+        let v_url_save = if protocol == barqbeam_types::MediaProtocol::Direct {
+            video_specs
                 .first()
                 .map(|s| s.url.clone())
-                .unwrap_or_else(|| master_url.to_string());
-            let a_url_save = audio_specs_opt
+                .unwrap_or_else(|| master_url.to_string())
+        } else {
+            master_url.to_string()
+        };
+        let a_url_save = if protocol == barqbeam_types::MediaProtocol::Direct {
+            audio_specs_opt
                 .as_ref()
                 .and_then(|s| s.first())
-                .map(|s| s.url.clone());
-            if a_url_save.is_some()
-                || crate::media::youtube::is_googlevideo_playback_url(&v_url_save)
+                .map(|s| s.url.clone())
+                .or(audio_url)
+        } else {
+            audio_url
+        };
+        if a_url_save.is_some()
+            || crate::media::youtube::is_googlevideo_playback_url(&v_url_save)
+            || clip.is_some()
+            || audio_only
+            || subtitle_url.is_some()
+        {
+            let proto_str = match protocol {
+                barqbeam_types::MediaProtocol::Hls => "hls",
+                barqbeam_types::MediaProtocol::Dash => "dash",
+                barqbeam_types::MediaProtocol::Direct => "direct",
+            };
+            let job = crate::media::pipeline::MediaJob {
+                protocol: proto_str.to_string(),
+                video_url: v_url_save,
+                audio_url: a_url_save,
+                page_url: referrer.clone().or_else(|| download.page_url.clone()),
+                headers: headers.clone().or_else(|| download.headers.clone()),
+                variant_index,
+                clip_start_sec,
+                clip_end_sec,
+                audio_only,
+                subtitle_url: subtitle_url.clone(),
+                subtitle_lang: subtitle_lang.clone(),
+            };
+            if let Err(e) =
+                crate::media::pipeline::save_media_job(&destination, download_id, &job).await
             {
-                let job = crate::media::pipeline::MediaJob {
-                    protocol: "direct".to_string(),
-                    video_url: v_url_save,
-                    audio_url: a_url_save,
-                    page_url: referrer.clone().or_else(|| download.page_url.clone()),
-                    headers: headers.clone().or_else(|| download.headers.clone()),
-                };
-                if let Err(e) =
-                    crate::media::pipeline::save_media_job(&destination, download_id, &job).await
-                {
-                    tracing::warn!("Failed to persist media_job.json for {}: {}", download_id, e);
-                }
+                tracing::warn!("Failed to persist media_job.json for {}: {}", download_id, e);
             }
         }
 
@@ -1711,6 +2352,31 @@ impl BarqBeamCore {
         let cancel_for_task = cancel_token.clone();
 
         let join_handle = tokio::spawn(async move {
+            let embedded_sub = if !audio_only {
+                if let Some(ref sub_u) = subtitle_url {
+                    let lang = subtitle_lang.clone().unwrap_or_else(|| "und".to_string());
+                    match crate::media::hosters::fetch_subtitle_cues(&http_client, sub_u).await {
+                        Ok(cues) if !cues.is_empty() => Some(crate::media::muxer::EmbeddedSubtitle {
+                            language: lang.clone(),
+                            name: lang,
+                            cues,
+                        }),
+                        Ok(_) => {
+                            tracing::warn!("[Subtitles] Empty caption track at {}, skipping embed", sub_u);
+                            None
+                        }
+                        Err(e) => {
+                            tracing::warn!("[Subtitles] Failed to fetch {} for embed ({}), continuing without subtitle", sub_u, e);
+                            None
+                        }
+                    }
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+
             let result = crate::media::pipeline::execute_media_pipeline(
                 &core,
                 download_id,
@@ -1720,6 +2386,11 @@ impl BarqBeamCore {
                 audio_specs_opt.as_deref(),
                 &out_path,
                 &extra_headers,
+                clip,
+                audio_only,
+                video_base_sec,
+                audio_base_sec,
+                embedded_sub.as_ref(),
                 &cancel_for_task,
             )
             .await;

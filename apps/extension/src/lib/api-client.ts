@@ -56,6 +56,8 @@ export class BarqBeamClient {
   private isConnecting = false;
   private keepaliveInterval: ReturnType<typeof setInterval> | null = null;
   private intentionalClose = false;
+  private authToken: string | null = null;
+  private tokenPromise: Promise<string | null> | null = null;
 
   constructor(options: BarqBeamClientOptions) {
     this.options = options;
@@ -81,6 +83,58 @@ export class BarqBeamClient {
   // WebSocket — event stream only
   // ==========================================================================
 
+  private async ensureAuthToken(forceRefresh = false): Promise<string | null> {
+    if (!forceRefresh && this.authToken) {
+      return this.authToken;
+    }
+    if (this.tokenPromise) {
+      return this.tokenPromise;
+    }
+
+    this.tokenPromise = (async () => {
+      try {
+        const res = await (browser.runtime as any).sendNativeMessage('com.barqbeam.host', {
+          action: 'get_token',
+          port: this.options.port,
+        });
+        if (res?.token && typeof res.token === 'string') {
+          this.authToken = res.token;
+          return this.authToken;
+        }
+      } catch {
+        // Native messaging may not be registered yet — fall back to extension-origin registration.
+      }
+
+      const extId = browser.runtime?.id;
+      if (extId) {
+        try {
+          const resp = await fetch(`${this.baseUrl}/api/native-host/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ extension_id: extId }),
+            signal: AbortSignal.timeout(5000),
+          });
+          if (resp.ok) {
+            const data = (await resp.json()) as { success?: boolean; token?: string };
+            if (data?.token && typeof data.token === 'string') {
+              this.authToken = data.token;
+              return this.authToken;
+            }
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+      return null;
+    })();
+
+    try {
+      return await this.tokenPromise;
+    } finally {
+      this.tokenPromise = null;
+    }
+  }
+
   /**
    * Open a WebSocket connection for real-time events.
    * Returns true if the WS connected successfully.
@@ -92,10 +146,14 @@ export class BarqBeamClient {
 
     this.isConnecting = true;
     this.intentionalClose = false;
+    const token = await this.ensureAuthToken();
 
     return new Promise<boolean>((resolve) => {
       try {
-        this.ws = new WebSocket(this.wsUrl);
+        const targetWsUrl = token
+          ? `${this.wsUrl}?token=${encodeURIComponent(token)}`
+          : this.wsUrl;
+        this.ws = new WebSocket(targetWsUrl);
 
         const timeout = setTimeout(() => {
           if (this.isConnecting) {
@@ -219,13 +277,31 @@ export class BarqBeamClient {
     method: 'GET' | 'POST' | 'DELETE',
     path: string,
     body?: unknown,
+    retried = false,
   ): Promise<T> {
+    const reqHeaders: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    const skipAuth = path === '/api/native-host/register' || path === '/ping';
+    if (!skipAuth) {
+      const token = await this.ensureAuthToken();
+      if (token) {
+        reqHeaders['X-BarqBeam-Token'] = token;
+      }
+    }
+
     const response = await fetch(`${this.baseUrl}${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: reqHeaders,
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(10_000),
     });
+
+    if (response.status === 401 && !retried && !skipAuth) {
+      this.authToken = null;
+      await this.ensureAuthToken(true);
+      return this.httpRequest<T>(method, path, body, true);
+    }
 
     if (!response.ok) {
       const text = await response.text();
@@ -410,11 +486,14 @@ export class BarqBeamClient {
 
   async registerNativeHost(extensionId: string): Promise<boolean> {
     try {
-      const res = await this.httpRequest<{ success: boolean }>(
+      const res = await this.httpRequest<{ success: boolean; token?: string }>(
         'POST',
         '/api/native-host/register',
         { extension_id: extensionId },
       );
+      if (res.token && typeof res.token === 'string') {
+        this.authToken = res.token;
+      }
       return res.success;
     } catch {
       return false;
@@ -444,6 +523,9 @@ export class BarqBeamClient {
         action: 'wake',
         port: this.options.port,
       });
+      if (res?.token && typeof res.token === 'string') {
+        this.authToken = res.token;
+      }
       return Boolean(res?.ok && res?.awake);
     } catch {
       return false;

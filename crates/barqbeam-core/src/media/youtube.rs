@@ -6,7 +6,7 @@
 //! and supplies matching transport headers (`User-Agent`, optional `Cookie` + `SAPISIDHASH`).
 
 use crate::error::BarqBeamError;
-use barqbeam_types::{DetectedMedia, MediaProtocol, MediaVariant};
+use barqbeam_types::{AudioTrackOption, DetectedMedia, MediaProtocol, MediaVariant};
 use reqwest::Client;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
@@ -172,6 +172,8 @@ struct YtRawFormat {
     container: String,
     is_drc: bool,
     audio_is_default: bool,
+    audio_track_id: Option<String>,
+    audio_track_name: Option<String>,
     itag: u64,
     last_modified: Option<u64>,
     xtags: Option<String>,
@@ -233,11 +235,21 @@ fn extract_raw_formats(json: &Value, allow_url_less: bool) -> Vec<YtRawFormat> {
                 }
                 let is_drc = item.get("isDrc").and_then(|v| v.as_bool()).unwrap_or(false)
                     || url_str.contains("drc=1");
-                let audio_is_default = item
-                    .get("audioTrack")
+                let audio_track_obj = item.get("audioTrack");
+                let audio_is_default = audio_track_obj
                     .and_then(|t| t.get("audioIsDefault"))
                     .and_then(|b| b.as_bool())
                     != Some(false);
+                let audio_track_id = audio_track_obj
+                    .and_then(|t| t.get("id"))
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty());
+                let audio_track_name = audio_track_obj
+                    .and_then(|t| t.get("displayName"))
+                    .and_then(|v| v.as_str())
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty());
                 let content_length = item
                     .get("contentLength")
                     .and_then(|v| {
@@ -275,6 +287,8 @@ fn extract_raw_formats(json: &Value, allow_url_less: bool) -> Vec<YtRawFormat> {
                     container,
                     is_drc,
                     audio_is_default,
+                    audio_track_id,
+                    audio_track_name,
                     itag,
                     last_modified,
                     xtags,
@@ -546,6 +560,170 @@ fn pair_youtube_variants(
     compact
 }
 
+/// The VISIONOS `0.1` profile only exposes the original audio. VISIONOS `1.02` exposes every
+/// dubbed language track with the same direct-URL (HTTP 206) behaviour and the same User-Agent,
+/// so we harvest the dub list from it when the primary profile returned a single track.
+async fn harvest_dubbed_audio_tracks(
+    client: &Client,
+    video_id: &str,
+    visitor_data: Option<&str>,
+    duration: Option<f64>,
+) -> Vec<AudioTrackOption> {
+    let mut client_json = serde_json::json!({
+        "clientName": "VISIONOS",
+        "clientVersion": "1.02",
+        "osName": "visionOS",
+        "osVersion": "1.2.21O589",
+        "hl": "en",
+        "gl": "US",
+    });
+    if let Some(v) = visitor_data {
+        client_json["visitorData"] = serde_json::json!(v);
+    }
+    let body = serde_json::json!({
+        "context": { "client": client_json },
+        "videoId": video_id,
+        "contentCheckOk": true,
+        "racyCheckOk": true,
+    });
+    let mut req = client
+        .post("https://www.youtube.com/youtubei/v1/player?prettyPrint=false")
+        .header("Content-Type", "application/json")
+        .header("User-Agent", VISIONOS_CLIENT_UA)
+        .header("X-YouTube-Client-Name", "101")
+        .header("X-YouTube-Client-Version", "1.02");
+    if let Some(v) = visitor_data {
+        req = req.header("X-Goog-Visitor-Id", v);
+    }
+    let Ok(resp) = req.json(&body).send().await else {
+        return Vec::new();
+    };
+    let Ok(json) = resp.json::<Value>().await else {
+        return Vec::new();
+    };
+    if json.pointer("/playabilityStatus/status").and_then(|v| v.as_str()) != Some("OK") {
+        return Vec::new();
+    }
+    let formats = extract_raw_formats(&json, false);
+    collect_youtube_audio_tracks(&formats, duration, None)
+}
+
+fn collect_youtube_audio_tracks(
+    formats: &[YtRawFormat],
+    duration: Option<f64>,
+    sabr_ctx: Option<&SabrContextParams>,
+) -> Vec<AudioTrackOption> {
+    let mut groups: HashMap<String, Vec<&YtRawFormat>> = HashMap::new();
+    let mut order: Vec<String> = Vec::new();
+    for f in formats.iter().filter(|f| f.is_audio) {
+        let key = f
+            .audio_track_id
+            .clone()
+            .unwrap_or_else(|| {
+                if f.audio_is_default {
+                    "default".to_string()
+                } else {
+                    format!("alt-{}", f.itag)
+                }
+            });
+        if !groups.contains_key(&key) {
+            order.push(key.clone());
+        }
+        groups.entry(key).or_default().push(f);
+    }
+    if groups.len() < 2 {
+        return Vec::new();
+    }
+
+    fn pick_fmt<'a>(pool: &[&'a YtRawFormat], want_webm: bool) -> Option<&'a YtRawFormat> {
+        let mut cands: Vec<&'a YtRawFormat> = pool
+            .iter()
+            .copied()
+            .filter(|a| {
+                if want_webm {
+                    a.mime.contains("webm")
+                } else {
+                    a.mime.contains("mp4")
+                        && !a.codecs.as_deref().unwrap_or("").contains("ec-3")
+                        && !a.codecs.as_deref().unwrap_or("").contains("ac-3")
+                }
+            })
+            .collect();
+        if cands.is_empty() {
+            return None;
+        }
+        cands.sort_by_key(|a| {
+            let prefer_stereo = if !a.is_drc { 1u8 } else { 0 };
+            let prefer_base = if a.itag == 140 || a.itag == 251 { 1u8 } else { 0 };
+            (prefer_stereo, prefer_base, a.bitrate.unwrap_or(0))
+        });
+        cands.into_iter().last()
+    }
+
+    let to_track_url = |f: &YtRawFormat| -> Option<String> {
+        if let Some(sc) = sabr_ctx {
+            Some(crate::media::sabr::encode_sabr_url(
+                &crate::media::sabr::SabrStreamRequest {
+                    sabr_url: sc.sabr_url.clone(),
+                    ustreamer_config: sc.ustreamer_config.clone(),
+                    po_token: sc.po_token.clone(),
+                    client_name: sc.client_name,
+                    client_version: sc.client_version.clone(),
+                    user_agent: sc.user_agent.clone(),
+                    cookies: sc.cookies.clone(),
+                    video: None,
+                    audio: Some(to_sabr_format_id(f)),
+                    estimated_size: f.content_length,
+                    video_id: Some(sc.video_id.clone()),
+                },
+            ))
+        } else if f.url.is_empty() {
+            None
+        } else {
+            Some(f.url.clone())
+        }
+    };
+
+    let mut out = Vec::new();
+    for id in order {
+        let Some(pool) = groups.get(&id) else {
+            continue;
+        };
+        let mp4 = pick_fmt(pool, false);
+        let webm = pick_fmt(pool, true);
+        let Some(best) = mp4.or(webm) else {
+            continue;
+        };
+        let is_default = pool.iter().any(|a| a.audio_is_default);
+        let raw_name = pool.iter().find_map(|a| a.audio_track_name.clone());
+        let lang = (id != "default").then(|| id.split('.').next().unwrap_or("").to_string()).filter(|s| !s.is_empty());
+        let label = raw_name.unwrap_or_else(|| {
+            if is_default {
+                "Original (Default)".to_string()
+            } else {
+                format!("Audio ({})", id)
+            }
+        });
+        let est = best.content_length.or_else(|| {
+            best.bitrate
+                .zip(duration)
+                .map(|(br, dur)| ((br as f64 / 8.0) * dur) as u64)
+        });
+        out.push(AudioTrackOption {
+            id,
+            label,
+            language: lang,
+            is_default,
+            mp4_url: mp4.and_then(to_track_url),
+            webm_url: webm.and_then(to_track_url),
+            bitrate: best.bitrate,
+            estimated_size: est,
+        });
+    }
+    out.sort_by_key(|t| std::cmp::Reverse(t.is_default));
+    out
+}
+
 struct InnerTubeProfile<'a> {
     name: &'a str,
     client_name: &'a str,
@@ -571,6 +749,19 @@ const PROFILES: &[InnerTubeProfile<'static>] = &[
         android_sdk: None,
         os_name: "visionOS",
         os_version: "2.0",
+        device_make: None,
+        device_model: None,
+    },
+    InnerTubeProfile {
+        name: "VISIONOS_102",
+        client_name: "VISIONOS",
+        client_name_num: 101,
+        client_version: "1.02",
+        client_id_hdr: "101",
+        ua: VISIONOS_CLIENT_UA,
+        android_sdk: None,
+        os_name: "visionOS",
+        os_version: "1.2.21O589",
         device_make: None,
         device_model: None,
     },
@@ -894,6 +1085,20 @@ pub async fn resolve_youtube_video_with_token(
                 if !direct_formats.is_empty() {
                     let variants = pair_youtube_variants(&direct_formats, duration, None);
                     if !variants.is_empty() {
+                        let mut audio_tracks =
+                            collect_youtube_audio_tracks(&direct_formats, duration, None);
+                        if audio_tracks.len() < 2 && profile.client_name == "VISIONOS" && profile.client_version != "1.02" {
+                            let harvested = harvest_dubbed_audio_tracks(
+                                client,
+                                video_id,
+                                effective_vd.as_deref(),
+                                duration,
+                            )
+                            .await;
+                            if harvested.len() > 1 {
+                                audio_tracks = harvested;
+                            }
+                        }
                         if p_idx == 0 {
                             if let Some(ref v) = effective_vd {
                                 store_visitor_data_cache(v);
@@ -907,6 +1112,7 @@ pub async fn resolve_youtube_video_with_token(
                             master_url,
                             protocol: MediaProtocol::Direct,
                             variants,
+                            audio_tracks,
                             mime_type: Some("video/mp4".to_string()),
                             filename: title.map(|t| format!("{}.mp4", t)),
                             duration,
@@ -951,6 +1157,8 @@ pub async fn resolve_youtube_video_with_token(
                 if !raw_formats.is_empty() {
                     let variants = pair_youtube_variants(&raw_formats, duration, sabr_ctx.as_ref());
                     if !variants.is_empty() {
+                        let audio_tracks =
+                            collect_youtube_audio_tracks(&raw_formats, duration, sabr_ctx.as_ref());
                         let master_url = variants[0].url.clone();
                         return Ok(DetectedMedia {
                             id: format!("yt-{}", video_id),
@@ -959,6 +1167,7 @@ pub async fn resolve_youtube_video_with_token(
                             master_url,
                             protocol: MediaProtocol::Direct,
                             variants,
+                            audio_tracks,
                             mime_type: Some("video/mp4".to_string()),
                             filename: title.map(|t| format!("{}.mp4", t)),
                             duration,
@@ -981,6 +1190,7 @@ pub async fn resolve_youtube_video_with_token(
                         master_url: hls_url.to_string(),
                         protocol: MediaProtocol::Hls,
                         variants: Vec::new(),
+                        audio_tracks: Vec::new(),
                         mime_type: Some("application/vnd.apple.mpegurl".to_string()),
                         filename: title.map(|t| format!("{}.mp4", t)),
                         duration,
@@ -1512,6 +1722,8 @@ mod tests {
                 container: "mp4".to_string(),
                 is_drc: false,
                 audio_is_default: true,
+                audio_track_id: None,
+                audio_track_name: None,
                 itag: 135,
                 last_modified: Some(111),
                 xtags: None,
@@ -1530,6 +1742,8 @@ mod tests {
                 container: "mp4".to_string(),
                 is_drc: false,
                 audio_is_default: true,
+                audio_track_id: None,
+                audio_track_name: None,
                 itag: 135,
                 last_modified: Some(1795985977170938),
                 xtags: None,

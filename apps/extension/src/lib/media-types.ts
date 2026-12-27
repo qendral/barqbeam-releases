@@ -40,6 +40,18 @@ export interface MediaVariant {
   container?: string;
 }
 
+/** A selectable audio language / dubbed track for multi-language streams */
+export interface AudioTrackOption {
+  id: string;
+  label: string;
+  language?: string;
+  is_default?: boolean;
+  mp4_url?: string;
+  webm_url?: string;
+  bitrate?: number;
+  estimated_size?: number;
+}
+
 /** Playlist item detected on webpage or parsed from feed */
 export interface PlaylistItem {
   index: number;
@@ -85,6 +97,8 @@ export interface DetectedMedia {
   protocol: MediaProtocol;
   /** Available quality variants (empty for direct files before resolution) */
   variants: MediaVariant[];
+  /** Selectable dubbed / multi-language audio tracks (when multiple exist) */
+  audio_tracks?: AudioTrackOption[];
   /** Detected MIME type */
   mime_type?: string;
   /** Suggested filename */

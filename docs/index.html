@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BarqBeam: Free Open-Source Windows Download Manager in Rust</title>
-  <meta name="description" content="BarqBeam is a free, MIT open-source Windows 10/11 (x64) download manager written in Rust and Tauri v2. 5.5 MB installer, 1 to 32 adaptive segments, pure-Rust YouTube/HLS/DASH muxing without FFmpeg or yt-dlp, a bundled browser extension, and ~7.0 MB active download RAM." />
-  <meta name="keywords" content="BarqBeam, download manager, Windows, Rust, Tauri, IDM alternative, open source, YouTube downloader, HLS, DASH, browser extension, freeware" />
+  <meta name="description" content="BarqBeam is a free, MIT open-source Windows 10/11 (x64) download manager written in Rust and Tauri v2. 6.4 MB installer, 1 to 32 adaptive segments, pure-Rust YouTube/HLS/DASH muxing (no FFmpeg/yt-dlp), BitTorrent, Smart ZIP Peek, Smart Clip, dubbed audio, synced subtitles, a bundled browser extension, and ~7.0 MB active download RAM." />
+  <meta name="keywords" content="BarqBeam, download manager, Windows, Rust, Tauri, IDM alternative, open source, YouTube downloader, HLS, DASH, BitTorrent, Smart Clip, ZIP Peek, browser extension, freeware" />
   <meta name="theme-color" content="#0e0f11" />
   <link rel="canonical" href="https://qendral.github.io/barqbeam-releases/" />
   <link rel="icon" type="image/png" href="assets/logo.png" />
@@ -14,14 +14,14 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="BarqBeam" />
   <meta property="og:title" content="BarqBeam: Free Open-Source Windows Download Manager in Rust" />
-  <meta property="og:description" content="5.5 MB installer, zero FFmpeg or yt-dlp, 1 to 32 adaptive segments, bundled browser extension, and ~7.0 MB active download RAM in Task Manager." />
+  <meta property="og:description" content="6.4 MB installer, zero FFmpeg or yt-dlp, 1 to 32 adaptive segments, BitTorrent, Smart ZIP Peek, Smart Clip, dubbed audio, synced subtitles, bundled browser extension, and ~7.0 MB active download RAM in Task Manager." />
   <meta property="og:url" content="https://qendral.github.io/barqbeam-releases/" />
   <meta property="og:image" content="https://qendral.github.io/barqbeam-releases/assets/hero.jpg" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="BarqBeam: Free Open-Source Windows Download Manager in Rust" />
-  <meta name="twitter:description" content="5.5 MB installer · Pure-Rust media muxing (no FFmpeg/yt-dlp) · ~7.0 MB active RAM · Bundled Chrome, Edge, Brave, and Firefox extension." />
+  <meta name="twitter:description" content="6.4 MB installer · Pure-Rust media muxing, BitTorrent, Smart ZIP Peek, Smart Clip &amp; synced subtitles · ~7.0 MB active RAM · Bundled Chrome, Edge, Brave, and Firefox extension." />
   <meta name="twitter:image" content="https://qendral.github.io/barqbeam-releases/assets/hero.jpg" />
 
   <!-- Fonts: Schibsted Grotesk (Latin), Readex Pro (Arabic), JetBrains Mono (CLI/checksums/figures) -->
@@ -38,13 +38,13 @@
     "operatingSystem": "Windows 10, Windows 11 (x64)",
     "applicationCategory": "UtilitiesApplication",
     "applicationSubCategory": "Download Manager",
-    "softwareVersion": "1.3.0",
-    "fileSize": "5.52 MB",
+    "softwareVersion": "1.4.0",
+    "fileSize": "6.44 MB",
     "license": "https://github.com/qendral/barqbeam-releases/blob/main/LICENSE",
-    "downloadUrl": "https://github.com/qendral/barqbeam-releases/releases/download/v1.3.0/BarqBeam_1.3.0_x64-setup.exe",
+    "downloadUrl": "https://github.com/qendral/barqbeam-releases/releases/download/v1.4.0/BarqBeam_1.4.0_x64-setup.exe",
     "url": "https://qendral.github.io/barqbeam-releases/",
     "image": "https://qendral.github.io/barqbeam-releases/assets/hero.jpg",
-    "description": "Free, MIT open-source Windows download manager written in Rust and Tauri v2 with built-in MP4/WebM/TS muxing, no FFmpeg or yt-dlp dependencies, a bundled MV3 browser extension, and ~7.0 MB active download RAM.",
+    "description": "Free, MIT open-source Windows download manager written in Rust and Tauri v2 with built-in MP4/WebM/TS muxing, BitTorrent, Smart ZIP Peek, Smart Clip, dubbed audio, synced subtitles, no FFmpeg or yt-dlp dependencies, a bundled MV3 browser extension, and ~7.0 MB active download RAM.",
     "author": {
       "@type": "Organization",
       "name": "qendral",
@@ -1498,7 +1498,7 @@
 
       <div class="nav-right">
         <button class="lang-btn" id="langToggle" type="button">العربية</button>
-        <a class="nav-cta" href="https://github.com/qendral/barqbeam-releases/releases/download/v1.3.0/BarqBeam_1.3.0_x64-setup.exe" data-i18n="nav_dl">Download</a>
+        <a class="nav-cta" href="https://github.com/qendral/barqbeam-releases/releases/download/v1.4.0/BarqBeam_1.4.0_x64-setup.exe" data-i18n="nav_dl">Download</a>
         <button class="menu-btn" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobileDrawer">
           <svg class="ico" viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
         </button>
@@ -1528,23 +1528,23 @@
     <!-- Hero -->
     <section class="container hero">
       <div class="hero-copy reveal">
-        <a class="release-link" href="https://github.com/qendral/barqbeam-releases/releases/tag/v1.3.0">
-          <span class="ver">v1.3.0</span>
+        <a class="release-link" href="https://github.com/qendral/barqbeam-releases/releases/tag/v1.4.0">
+          <span class="ver">v1.4.0</span>
           <span data-i18n="hero_ver">MIT license · Windows 10/11 x64</span>
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="13 6 19 12 13 18"/></svg>
         </a>
 
-        <h1 data-i18n="hero_h1">A 5.5 MB Windows download manager in pure Rust</h1>
+        <h1 data-i18n="hero_h1">A 6.4 MB Windows download manager in pure Rust</h1>
 
         <p class="hero-lead" data-i18n="hero_lead">
-          1 to 32 adaptive HTTP Range segments, built-in YouTube, HLS, and DASH muxing with zero FFmpeg or yt-dlp, plus a bundled browser extension.
+          1 to 32 adaptive HTTP Range segments, built-in YouTube/HLS/DASH muxing (no FFmpeg/yt-dlp), BitTorrent, Smart ZIP Peek, Smart Clip, dubbed audio, synced subtitles, plus a bundled browser extension.
         </p>
 
         <div class="hero-actions">
-          <a class="btn btn-primary" href="https://github.com/qendral/barqbeam-releases/releases/download/v1.3.0/BarqBeam_1.3.0_x64-setup.exe">
+          <a class="btn btn-primary" href="https://github.com/qendral/barqbeam-releases/releases/download/v1.4.0/BarqBeam_1.4.0_x64-setup.exe">
             <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 20h16"/></svg>
             <span data-i18n="cta_dl">Download for Windows</span>
-            <span class="btn-meta" dir="ltr">5.5 MB</span>
+            <span class="btn-meta" dir="ltr">6.4 MB</span>
           </a>
           <a class="btn btn-secondary" href="https://github.com/qendral/barqbeam-releases" data-i18n="cta_src">View source</a>
         </div>
@@ -1634,7 +1634,7 @@
     <div class="container">
       <div class="spec-rail reveal d2">
         <div class="spec-item">
-          <div class="spec-val" dir="ltr">5.5 MB</div>
+          <div class="spec-val" dir="ltr">6.4 MB</div>
           <div class="spec-label" data-i18n="st_size">Per-user installer</div>
         </div>
         <div class="spec-item">
@@ -1701,7 +1701,7 @@
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
               <span data-i18n="f2_t">Pure-Rust media muxers</span>
             </h3>
-            <p data-i18n="f2_p">Built-in MP4, WebM/EBML, and TS-to-MP4 muxing for YouTube (4K/8K, SABR, .SRT/.VTT subtitles), HLS (AES-128), DASH, Vimeo, and SoundCloud.</p>
+            <p data-i18n="f2_p">Built-in MP4, WebM/EBML, and TS-to-MP4 muxing for YouTube (4K/8K, dubbed audio, parallel Smart Clip, embedded tx3g + synced .srt/.vtt subtitles), HLS (AES-128), DASH, BitTorrent, Vimeo, and SoundCloud.</p>
           </div>
 
           <div class="arch-cell">
@@ -1717,7 +1717,7 @@
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 12 11 14 15 10"/><circle cx="12" cy="12" r="9"/></svg>
               <span data-i18n="f6_t">Resolvers and verification</span>
             </h3>
-            <p data-i18n="f6_p">Automatic MediaFire, Pixeldrain, and GoFile link resolution, expired-link refresh on resume, cookie forwarding, SHA-256/MD5 checks, disk-space guard, and minisign updates.</p>
+            <p data-i18n="f6_p">Smart ZIP Peek over HTTP Range, MediaFire/Pixeldrain/GoFile resolvers, authenticated localhost bridge &amp; If-Range pinning, expired-link refresh, SHA-256/MD5 checks, disk-space guard, and minisign updates.</p>
           </div>
         </div>
 
@@ -1726,7 +1726,7 @@
           <div class="pipe-head">
             <div>
               <div class="pipe-title" data-i18n="pipe_title">Pure-Rust media pipeline</div>
-              <div class="pipe-sub" data-i18n="pipe_sub">Select a source type to trace every stage inside the 5.5 MB executable</div>
+              <div class="pipe-sub" data-i18n="pipe_sub">Select a source type to trace every stage inside the 6.4 MB executable</div>
             </div>
             <div class="pipe-tabs" role="tablist" aria-label="Media pipeline source">
               <button class="pipe-tab" type="button" role="tab" aria-selected="true" data-pipe="yt">YouTube 4K</button>
@@ -1915,7 +1915,7 @@
               </tr>
               <tr>
                 <td class="col-label" data-i18n="c2">Installer size</td>
-                <td class="col-bb">5.5 MB</td>
+                <td class="col-bb">6.4 MB</td>
                 <td class="col-other">~12 MB</td>
                 <td class="col-other">80 to 150 MB</td>
               </tr>
@@ -1966,14 +1966,14 @@
 
           <div class="verify-box" dir="ltr">
             <div class="verify-head">
-              <span>SHA-256 · BarqBeam_1.3.0_x64-setup.exe</span>
+              <span>SHA-256 · BarqBeam_1.4.0_x64-setup.exe</span>
               <button class="keycap-btn" id="copyHash" type="button" data-i18n="copy">Copy</button>
             </div>
-            <code class="verify-hash">2705A0FED3AEBB508C7B213F2A986D6EFB959A73B494AF1F366EBC2DF7A9C9A4</code>
+            <code class="verify-hash">A89181187F3871B775E4A6CE99CFA30A24FE04F03F68D1EE3EAD96E60BFA5AB2</code>
             <div class="verify-links">
               <a href="https://github.com/qendral/barqbeam-releases/blob/main/SECURITY.md">SECURITY.md</a>
               <a href="https://github.com/qendral/barqbeam-releases/actions">CI builds</a>
-              <a href="https://github.com/qendral/barqbeam-releases/releases/tag/v1.3.0">Release v1.3.0</a>
+              <a href="https://github.com/qendral/barqbeam-releases/releases/tag/v1.4.0">Release v1.4.0</a>
             </div>
           </div>
         </div>
@@ -2005,10 +2005,10 @@
 
           <details class="faq-item">
             <summary>
-              <span data-i18n="q4">Where do I report a broken site or request BitTorrent support?</span>
+              <span data-i18n="q4">Does BarqBeam include BitTorrent, Smart ZIP Peek, and subtitles?</span>
               <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
             </summary>
-            <p data-i18n="a4">Open an issue or join GitHub Discussions. Site compatibility reports and feedback on whether BitTorrent belongs in BarqBeam help prioritize the roadmap.</p>
+            <p data-i18n="a4">Yes. Pure-Rust BitTorrent (magnet: and .torrent with selective files and lazy DHT), Smart ZIP Peek over HTTP Range, parallel Smart Clip, multi-language YouTube dubbed audio, and embedded tx3g + synced .srt sidecar subtitles are all built in as of v1.4.0.</p>
           </details>
         </div>
       </div>
@@ -2018,12 +2018,12 @@
     <section class="container closing sr">
       <div>
         <h2 data-i18n="close_h">Try BarqBeam on Windows 10 or 11</h2>
-        <p data-i18n="close_p">Free under the MIT license. 5.5 MB installer, no account required.</p>
+        <p data-i18n="close_p">Free under the MIT license. 6.4 MB installer, no account required.</p>
       </div>
       <div class="closing-actions">
-        <a class="btn btn-primary" href="https://github.com/qendral/barqbeam-releases/releases/download/v1.3.0/BarqBeam_1.3.0_x64-setup.exe">
+        <a class="btn btn-primary" href="https://github.com/qendral/barqbeam-releases/releases/download/v1.4.0/BarqBeam_1.4.0_x64-setup.exe">
           <span data-i18n="cta_dl">Download for Windows</span>
-          <span class="btn-meta" dir="ltr">5.5 MB</span>
+          <span class="btn-meta" dir="ltr">6.4 MB</span>
         </a>
         <a class="btn btn-secondary" href="https://github.com/qendral/barqbeam-releases/releases/latest" data-i18n="close_rel">All releases</a>
       </div>
@@ -2115,8 +2115,8 @@
       nav_faq: "التحقق",
       nav_dl: "تحميل",
       hero_ver: "رخصة MIT · ويندوز 10/11 (64 بت)",
-      hero_h1: "مدير تحميلات لويندوز بحجم 5.5\u00A0MB مكتوب بـ\u00A0Rust",
-      hero_lead: "تقسيم تكيّفي من 1 إلى 32 جزءاً عبر HTTP Range، ودمج مدمج لـ YouTube وHLS وDASH دون FFmpeg أو yt-dlp، مع إضافة متصفح مرفقة.",
+      hero_h1: "مدير تحميلات لويندوز بحجم 6.4\u00A0MB مكتوب بـ\u00A0Rust",
+      hero_lead: "تقسيم تكيّفي من 1 إلى 32 جزءاً عبر HTTP Range، ودمج مدمج لـ YouTube وHLS وDASH دون FFmpeg أو yt-dlp، مع BitTorrent وSmart ZIP Peek وSmart Clip والدبلجة والترجمات المتزامنة وإضافة متصفح مرفقة.",
       cta_dl: "تحميل لويندوز",
       cta_src: "عرض المصدر",
       hero_meta: "بلا إعلانات، بلا فترة تجريبية، ودون صلاحيات مدير. يدعم العربية والإنجليزية.",
@@ -2145,13 +2145,13 @@
       f3_t: "التحويل إلى نافذة Win32 أصلية",
       f3_p: "إغلاق النافذة الرئيسية يفرّغ WebView2 بالكامل وينقل التحميل إلى نافذة Win32 أصلية (~7.0 MB رام). التصغير يجمّد المحرك عبر TrySuspend().",
       f2_t: "مدمجات وسائط بـ Rust خالص",
-      f2_p: "دمج MP4 وWebM/EBML وTS لـ YouTube (حتى 4K/8K مع SABR وترجمات SRT/VTT) وHLS (AES-128) وDASH وVimeo وSoundCloud.",
+      f2_p: "دمج MP4 وWebM/EBML وTS لـ YouTube (حتى 4K/8K مع الدبلجة متعددة اللغات وSmart Clip المتوازي وترجمات tx3g مدمجة وملف .srt/.vtt متزامن) وHLS (AES-128) وDASH وBitTorrent وVimeo وSoundCloud.",
       f4_t: "إضافة متصفح MV3 مرفقة",
       f4_p: "تلتقط البث التكيّفي وShorts وقوائم التشغيل والروابط المحددة على Chrome وEdge وBrave وFirefox مع قائمة جودات على المشغّل.",
       f6_t: "استخراج الروابط والتحقق",
-      f6_p: "استخراج مباشر من MediaFire وPixeldrain وGoFile، وتجديد الروابط المنتهية، وتمرير الكوكيز، وفحص SHA-256/MD5، وحارس المساحة، وتحديثات minisign.",
+      f6_p: "معاينة ملفات ZIP عن بُعد عبر HTTP Range، واستخراج مباشر من MediaFire وPixeldrain وGoFile، وجسر محلي محمي بتوكن وتثبيت If-Range، وتجديد الروابط المنتهية، وفحص SHA-256/MD5، وحارس المساحة، وتحديثات minisign.",
       pipe_title: "مسار دمج الوسائط بـ Rust خالص",
-      pipe_sub: "اختر نوع المصدر لتتبع كل مرحلة داخل الملف التنفيذي ذي حجم 5.5 MB",
+      pipe_sub: "اختر نوع المصدر لتتبع كل مرحلة داخل الملف التنفيذي ذي حجم 6.4 MB",
       pipe_bb: "BarqBeam: 0 برامج خارجية مطلوبة",
       pipe_typ: "الطريقة المعتادة: ملفات yt-dlp وPython وFFmpeg خارجية",
       proof_h: "لقطات مقاسة على ويندوز",
@@ -2205,10 +2205,10 @@
       a2: "نافذة التقدم Win32 مفعّلة افتراضياً. أغلق النافذة الرئيسية بزر X لتبقى في شريط المهام، وسيُفرَّغ WebView2 بالكامل بينما يستمر التحميل.",
       q3: "لماذا تُثبَّت إضافة المتصفح يدوياً من المجلد حالياً؟",
       a3: "لم تُنشر على متجر Chrome بعد، لذا تُرفق كاملة داخل مجلد التثبيت. تفعيلها يستغرق أقل من دقيقة حسب الشرح أعلاه.",
-      q4: "أين أبلّغ عن موقع لا يعمل أو أقترح دعم BitTorrent؟",
-      a4: "افتح Issue أو شارك في GitHub Discussions. بلاغات المواقع ورأيك حول إضافة BitTorrent تساعد في ترتيب الأولويات.",
+      q4: "هل يدعم BarqBeam ملفات BitTorrent وSmart ZIP Peek والترجمات؟",
+      a4: "نعم. محرك BitTorrent بـ Rust الخالصة (روابط magnet: وملفات .torrent مع اختيار الملفات وتشغيل DHT عند الحاجة)، ومعاينة ZIP عن بُعد عبر HTTP Range، وSmart Clip المتوازي، والدبلجة متعددة اللغات في YouTube، وترجمات tx3g المدمجة مع ملف .srt متزامن، كلها مدمجة في v1.4.0.",
       close_h: "جرّب BarqBeam على ويندوز 10 أو 11",
-      close_p: "مجاني برخصة MIT. مثبّت 5.5 MB بدون حساب.",
+      close_p: "مجاني برخصة MIT. مثبّت 6.4 MB بدون حساب.",
       close_rel: "كل الإصدارات",
       ft_desc: "مدير تحميلات مجاني ومفتوح المصدر (MIT) لويندوز مبني بـ Rust وTauri v2 دون FFmpeg أو yt-dlp.",
       ft_prod: "المشروع",
@@ -2250,7 +2250,7 @@
       }).catch(() => {});
     }
     document.getElementById("copyHash").addEventListener("click", e => {
-      copyText(e.currentTarget, "2705A0FED3AEBB508C7B213F2A986D6EFB959A73B494AF1F366EBC2DF7A9C9A4");
+      copyText(e.currentTarget, "A89181187F3871B775E4A6CE99CFA30A24FE04F03F68D1EE3EAD96E60BFA5AB2");
     });
 
     /* Upgrade 4: Install & Verify CLI Switcher */
@@ -2264,17 +2264,17 @@
       },
       hash: {
         lines: [
-          '<span class="cli-prompt">&gt;</span>Get-FileHash BarqBeam_1.3.0_x64-setup.exe -Algorithm SHA256',
-          '<span class="muted">2705A0FED3AEBB508C7B213F2A986D6EFB959A73B494AF1F366EBC2DF7A9C9A4</span>'
+          '<span class="cli-prompt">&gt;</span>Get-FileHash BarqBeam_1.4.0_x64-setup.exe -Algorithm SHA256',
+          '<span class="muted">A89181187F3871B775E4A6CE99CFA30A24FE04F03F68D1EE3EAD96E60BFA5AB2</span>'
         ],
-        copy: "Get-FileHash BarqBeam_1.3.0_x64-setup.exe -Algorithm SHA256"
+        copy: "Get-FileHash BarqBeam_1.4.0_x64-setup.exe -Algorithm SHA256"
       },
       direct: {
         lines: [
-          'https://github.com/qendral/barqbeam-releases/releases/tag/v1.3.0',
-          '<span class="muted">6.34 MB · Per-user NSIS · WinGet PR #517046 pending review</span>'
+          'https://github.com/qendral/barqbeam-releases/releases/tag/v1.4.0',
+          '<span class="muted">6.44 MB · Per-user NSIS · WinGet PR #517046 pending review</span>'
         ],
-        copy: "https://github.com/qendral/barqbeam-releases/releases/tag/v1.3.0"
+        copy: "https://github.com/qendral/barqbeam-releases/releases/tag/v1.4.0"
       }
     };
     let activeCli = "scoop";

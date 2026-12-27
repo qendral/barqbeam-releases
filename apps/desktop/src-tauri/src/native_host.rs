@@ -123,14 +123,55 @@ fn spawn_background_barqbeam() -> std::io::Result<()> {
     Ok(())
 }
 
+/// Load or atomically generate the per-user pairing token stored in `<manifest_dir>/bridge.token`.
+pub fn load_or_create_bridge_token() -> String {
+    let dir = manifest_dir().unwrap_or_else(|_| std::env::temp_dir().join("BarqBeam"));
+    let _ = std::fs::create_dir_all(&dir);
+    let token_path = dir.join("bridge.token");
+
+    if let Ok(raw) = std::fs::read_to_string(&token_path) {
+        let trimmed = raw.trim();
+        if trimmed.len() >= 32 && trimmed.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return trimmed.to_string();
+        }
+    }
+
+    let token = format!(
+        "{}{}",
+        uuid::Uuid::new_v4().simple(),
+        uuid::Uuid::new_v4().simple()
+    );
+    let tmp = dir.join("bridge.token.tmp");
+    if std::fs::write(&tmp, &token).is_ok() {
+        let _ = std::fs::rename(&tmp, &token_path);
+    } else {
+        let _ = std::fs::write(&token_path, &token);
+    }
+    token
+}
+
 /// Blocking entrypoint executed when BarqBeam is launched via Chrome Native Messaging.
 pub fn run_native_host_and_exit() -> ! {
     let req = read_native_message().unwrap_or_else(|| serde_json::json!({ "action": "wake" }));
+    let action = req
+        .get("action")
+        .and_then(|v| v.as_str())
+        .unwrap_or("wake");
     let port = req
         .get("port")
         .and_then(|v| v.as_u64())
         .and_then(|p| u16::try_from(p).ok())
         .unwrap_or(7899);
+    let token = load_or_create_bridge_token();
+
+    if action == "get_token" {
+        write_native_message(&serde_json::json!({
+            "ok": true,
+            "token": token,
+            "port": port,
+        }));
+        std::process::exit(0);
+    }
 
     if is_server_alive(port) {
         write_native_message(&serde_json::json!({
@@ -138,6 +179,7 @@ pub fn run_native_host_and_exit() -> ! {
             "awake": true,
             "already_running": true,
             "port": port,
+            "token": token,
         }));
         std::process::exit(0);
     }
@@ -159,6 +201,7 @@ pub fn run_native_host_and_exit() -> ! {
                 "awake": true,
                 "already_running": false,
                 "port": port,
+                "token": token,
             }));
             std::process::exit(0);
         }
@@ -285,8 +328,12 @@ pub fn try_handoff_to_existing_instance(port: u16, silent_background: bool) -> b
     if !silent_background {
         let _ = stream.set_read_timeout(Some(Duration::from_millis(300)));
         let _ = stream.set_write_timeout(Some(Duration::from_millis(300)));
-        let req = b"POST /api/focus HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-        let _ = stream.write_all(req);
+        let token = load_or_create_bridge_token();
+        let req = format!(
+            "POST /api/focus HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-BarqBeam-Token: {}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+            port, token
+        );
+        let _ = stream.write_all(req.as_bytes());
         let _ = stream.flush();
         let mut buf = [0u8; 64];
         let _ = stream.read(&mut buf);

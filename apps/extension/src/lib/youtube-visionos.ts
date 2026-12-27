@@ -1,4 +1,4 @@
-import type { DetectedMedia, MediaVariant } from './media-types';
+import type { AudioTrackOption, DetectedMedia, MediaVariant } from './media-types';
 
 export const VISIONOS_UA =
   'com.google.ios.youtube/20.10.4 (Apple_Vision_Pro; U; CPU visionOS 2_0 like Mac OS X)';
@@ -23,6 +23,8 @@ interface YtRawFormat {
   container: 'mp4' | 'webm' | 'm4a';
   isDrc: boolean;
   audioIsDefault: boolean;
+  audioTrackId?: string;
+  audioTrackName?: string;
   itag: number;
 }
 
@@ -162,6 +164,14 @@ function parseVisionOsFormats(sd: any): YtRawFormat[] {
       const isDrc = Boolean(item?.isDrc) || url.includes('drc=1');
       const audioTrack = item?.audioTrack;
       const audioIsDefault = !audioTrack || audioTrack.audioIsDefault !== false;
+      const audioTrackId =
+        typeof audioTrack?.id === 'string' && audioTrack.id.trim()
+          ? audioTrack.id.trim()
+          : undefined;
+      const audioTrackName =
+        typeof audioTrack?.displayName === 'string' && audioTrack.displayName.trim()
+          ? audioTrack.displayName.trim()
+          : undefined;
       const clRaw = item?.contentLength;
       const clNum =
         typeof clRaw === 'number'
@@ -185,6 +195,8 @@ function parseVisionOsFormats(sd: any): YtRawFormat[] {
         container,
         isDrc,
         audioIsDefault,
+        audioTrackId,
+        audioTrackName,
         itag,
       });
     }
@@ -323,6 +335,48 @@ function pairVisionOsVariants(formats: YtRawFormat[], duration?: number): MediaV
   return compact;
 }
 
+function collectVisionOsAudioTracks(formats: YtRawFormat[], duration?: number): AudioTrackOption[] {
+  const audios = formats.filter((f) => f.isAudio);
+  const groups = new Map<string, YtRawFormat[]>();
+  for (const a of audios) {
+    const key = a.audioTrackId || (a.audioIsDefault ? 'default' : `alt-${a.itag}`);
+    const list = groups.get(key) || [];
+    list.push(a);
+    groups.set(key, list);
+  }
+  if (groups.size < 2) return [];
+
+  const options: AudioTrackOption[] = [];
+  for (const [id, pool] of groups.entries()) {
+    const mp4 = pickBestAudio(pool, false);
+    const webm = pickBestAudio(pool, true);
+    const best = mp4 || webm;
+    if (!best) continue;
+    const isDefault = pool.some((a) => a.audioIsDefault);
+    const rawName = pool.find((a) => a.audioTrackName)?.audioTrackName;
+    const langCode = id !== 'default' ? id.split('.')[0] : undefined;
+    const label = rawName || (isDefault ? 'Original (Default)' : `Audio (${id})`);
+    const est =
+      best.contentLength && best.contentLength > 0
+        ? best.contentLength
+        : best.bitrate && duration && duration > 0
+          ? Math.round((best.bitrate / 8) * duration)
+          : undefined;
+    options.push({
+      id,
+      label,
+      language: langCode,
+      is_default: isDefault,
+      mp4_url: mp4?.url,
+      webm_url: webm?.url,
+      bitrate: best.bitrate,
+      estimated_size: est,
+    });
+  }
+  options.sort((a, b) => Number(Boolean(b.is_default)) - Number(Boolean(a.is_default)));
+  return options;
+}
+
 export function pickMatchingYouTubeVariantIndex(
   variants: MediaVariant[],
   origVar?: MediaVariant,
@@ -427,6 +481,46 @@ export async function extractYouTubeVisionOs(
     Array.isArray(thumbs) && thumbs.length > 0 ? String(thumbs[thumbs.length - 1].url) : undefined;
 
   const variants = pairVisionOsVariants(rawFormats, duration);
+  let audioTracks = collectVisionOsAudioTracks(rawFormats, duration);
+  if (audioTracks.length < 2) {
+    // VISIONOS 0.1 exposes only the original audio; 1.02 lists every dubbed language.
+    try {
+      const dubResp = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+        method: 'POST',
+        credentials: 'omit',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          context: {
+            client: {
+              clientName: VISIONOS_CLIENT_NAME,
+              clientVersion: '1.02',
+              osName: VISIONOS_OS_NAME,
+              osVersion: '1.2.21O589',
+              hl: 'en',
+              gl: 'US',
+              visitorData,
+            },
+          },
+          videoId: vid,
+          contentCheckOk: true,
+          racyCheckOk: true,
+        }),
+        signal: AbortSignal.timeout(9000),
+      });
+      if (dubResp.ok) {
+        const dubJson = await dubResp.json();
+        if (dubJson?.playabilityStatus?.status === 'OK') {
+          const harvested = collectVisionOsAudioTracks(
+            parseVisionOsFormats(dubJson.streamingData),
+            duration,
+          );
+          if (harvested.length > 1) audioTracks = harvested;
+        }
+      }
+    } catch {
+      /* keep original-only audio */
+    }
+  }
   if (variants.length > 0) {
     const cleanTitle = (title || 'YouTube Video').replace(/[\\/:*?"<>|]/g, '_').trim();
     return {
@@ -436,6 +530,7 @@ export async function extractYouTubeVisionOs(
       master_url: variants[0].url,
       protocol: 'direct',
       variants,
+      audio_tracks: audioTracks.length > 1 ? audioTracks : undefined,
       mime_type: 'video/mp4',
       filename: `${cleanTitle}.mp4`,
       duration,

@@ -715,6 +715,25 @@ pub struct MediaVariant {
     pub container: Option<String>,
 }
 
+/// A selectable audio language / dubbed track for multi-language streams (e.g. YouTube)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AudioTrackOption {
+    pub id: String,
+    pub label: String,
+    #[serde(default)]
+    pub language: Option<String>,
+    #[serde(default)]
+    pub is_default: bool,
+    #[serde(default)]
+    pub mp4_url: Option<String>,
+    #[serde(default)]
+    pub webm_url: Option<String>,
+    #[serde(default)]
+    pub bitrate: Option<u64>,
+    #[serde(default)]
+    pub estimated_size: Option<u64>,
+}
+
 /// A media stream detected on a webpage
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DetectedMedia {
@@ -730,6 +749,9 @@ pub struct DetectedMedia {
     pub protocol: MediaProtocol,
     /// Available variants/qualities (empty for direct files)
     pub variants: Vec<MediaVariant>,
+    /// Selectable audio / dubbed tracks (populated when multiple tracks exist)
+    #[serde(default)]
+    pub audio_tracks: Vec<AudioTrackOption>,
     /// Detected MIME type
     pub mime_type: Option<String>,
     /// Suggested filename
@@ -883,4 +905,51 @@ pub struct PlaylistDownloadOptions {
 
 fn default_true_opt() -> bool {
     true
+}
+
+/// Entry parsed remotely from an HTTP ZIP Central Directory without downloading the archive
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RemoteZipEntry {
+    pub index: usize,
+    pub path: String,
+    pub compressed_size: u64,
+    pub uncompressed_size: u64,
+    pub compression_method: u16,
+    pub crc32: u32,
+    pub local_header_offset: u64,
+    pub is_encrypted: bool,
+    pub supported: bool,
+}
+
+/// Result of inspecting a remote `.zip` URL via HTTP `Range`
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RemoteZipProbeInfo {
+    pub url: String,
+    pub archive_size: u64,
+    pub filename: String,
+    pub entries: Vec<RemoteZipEntry>,
+    pub total_uncompressed_size: u64,
+}
+
+// ============================================================================
+// BitTorrent Types
+// ============================================================================
+
+/// A single file entry inside a probed `.torrent` or resolved magnet link.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TorrentFileEntry {
+    pub index: usize,
+    pub path: String,
+    pub size: u64,
+}
+
+/// Result of probing a `.torrent` file, URL, or `magnet:` link.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TorrentProbeInfo {
+    pub info_hash: String,
+    pub name: String,
+    pub total_size: u64,
+    pub files: Vec<TorrentFileEntry>,
+    pub is_magnet: bool,
+    pub metadata_resolved: bool,
 }

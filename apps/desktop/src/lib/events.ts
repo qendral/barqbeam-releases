@@ -62,6 +62,17 @@ export interface MediaVariantPayload {
   container?: string;
 }
 
+export interface AudioTrackOptionPayload {
+  id: string;
+  label: string;
+  language?: string;
+  is_default?: boolean;
+  mp4_url?: string;
+  webm_url?: string;
+  bitrate?: number;
+  estimated_size?: number;
+}
+
 // Store for media metadata from browser extension (HLS/DASH streaming or Direct Dual-Track)
 let pendingMediaMeta: {
   protocol: string;
@@ -73,8 +84,10 @@ let pendingMediaMeta: {
   page_url?: string;
   headers?: Record<string, string>;
   estimated_size?: number;
+  duration?: number;
   filename?: string;
   variants?: MediaVariantPayload[];
+  audio_tracks?: AudioTrackOptionPayload[];
 } | undefined = undefined;
 
 export interface PlaylistItemPayload {
@@ -103,6 +116,23 @@ export interface PlaylistInfoPayload {
 }
 
 let pendingPlaylist: PlaylistInfoPayload | undefined = undefined;
+
+export interface PendingTorrentFile {
+  name: string;
+  base64: string;
+}
+
+let pendingTorrentFile: PendingTorrentFile | undefined = undefined;
+
+export function getPendingTorrentFile(): PendingTorrentFile | undefined {
+  const tf = pendingTorrentFile;
+  pendingTorrentFile = undefined;
+  return tf;
+}
+
+export function setPendingTorrentFile(tf: PendingTorrentFile | undefined) {
+  pendingTorrentFile = tf;
+}
 
 export function getPendingPlaylist(): PlaylistInfoPayload | undefined {
   const pl = pendingPlaylist;
@@ -405,7 +435,9 @@ interface StructuredNewDownloadPayload {
   cookies?: string;
   headers?: Record<string, string>;
   estimated_size?: number;
+  duration?: number;
   variants?: MediaVariantPayload[];
+  audio_tracks?: AudioTrackOptionPayload[];
   media_protocol?: string;
   media_master_url?: string;
   media_page_title?: string;
@@ -434,7 +466,8 @@ export function applyIntakeEvent(eventName: string, rawPayload: unknown): boolea
         payload.headers ||
         payload.page_url ||
         payload.filename ||
-        payload.estimated_size
+        payload.estimated_size ||
+        payload.duration
       ) {
         setPendingMediaMeta({
           protocol: payload.media_protocol || 'direct',
@@ -446,8 +479,10 @@ export function applyIntakeEvent(eventName: string, rawPayload: unknown): boolea
           page_url: payload.page_url || payload.referrer,
           headers: payload.headers,
           estimated_size: payload.estimated_size,
+          duration: payload.duration,
           filename: payload.filename,
           variants: payload.variants,
+          audio_tracks: payload.audio_tracks,
         });
       } else {
         setPendingMediaMeta(undefined);

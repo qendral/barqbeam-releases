@@ -5,6 +5,7 @@
 //! and builds a valid trailing `Cues` index for instant player scrubbing.
 
 use crate::error::BarqBeamError;
+use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::Path;
@@ -172,10 +173,12 @@ struct WebmCursor {
     next_pos: u64,
     peeked: Option<MediaBlock>,
     scale_factor: f64,
+    base_ms: i64,
+    target_track_num: u64,
 }
 
 impl WebmCursor {
-    fn open(path: &Path, desired_track_type: u8) -> Result<(Self, TrackMeta), BarqBeamError> {
+    fn open(path: &Path, desired_track_type: u8, base_ms: i64) -> Result<(Self, TrackMeta), BarqBeamError> {
         let file = File::open(path)?;
         let file_len = file.metadata()?.len();
         let mut r = BufReader::with_capacity(IO_BUF, file);
@@ -282,6 +285,8 @@ impl WebmCursor {
             )));
         };
 
+        let target_track_num = parse_track_number(&raw_entry);
+
         let meta = TrackMeta {
             doc_type,
             timestamp_scale,
@@ -299,6 +304,8 @@ impl WebmCursor {
             next_pos: first_cluster,
             peeked: None,
             scale_factor: (timestamp_scale as f64) / 1_000_000.0,
+            base_ms,
+            target_track_num,
         };
         cursor.advance()?;
         Ok((cursor, meta))
@@ -366,11 +373,15 @@ impl WebmCursor {
                     if len >= 4 {
                         let mut raw = vec![0u8; len];
                         self.reader.read_exact(&mut raw)?;
-                        if let Some((_, tlen)) = decode_vint_u64(&raw) {
+                        if let Some((tnum, tlen)) = decode_vint_u64(&raw) {
+                            if tnum != self.target_track_num {
+                                continue;
+                            }
                             if tlen + 3 <= raw.len() {
                                 let rel = i16::from_be_bytes([raw[tlen], raw[tlen + 1]]) as i64;
                                 let flags = raw[tlen + 2];
-                                let abs_ts = ((self.cluster_ts + rel) as f64 * self.scale_factor).round() as i64;
+                                let abs_ts = ((self.cluster_ts + rel) as f64 * self.scale_factor).round() as i64
+                                    + self.base_ms;
                                 self.peeked = Some(MediaBlock {
                                     abs_ts,
                                     is_keyframe: (flags & 0x80) != 0,
@@ -386,9 +397,12 @@ impl WebmCursor {
                     // Extract Block element inside BlockGroup cleanly as a block body.
                     let mut group_bytes = vec![0u8; (cend - cpos) as usize];
                     self.reader.read_exact(&mut group_bytes)?;
-                    if let Some((abs_ts, rest)) = extract_block_from_group(&group_bytes, self.cluster_ts, self.scale_factor) {
+                    if let Some((tnum, abs_ts, rest)) = extract_block_from_group(&group_bytes, self.cluster_ts, self.scale_factor) {
+                        if tnum != self.target_track_num {
+                            continue;
+                        }
                         self.peeked = Some(MediaBlock {
-                            abs_ts,
+                            abs_ts: abs_ts + self.base_ms,
                             is_keyframe: false,
                             is_simple: false,
                             body_after_track: rest,
@@ -419,6 +433,29 @@ fn parse_track_type(entry_payload: &[u8]) -> u8 {
     0
 }
 
+fn parse_track_number(entry_payload: &[u8]) -> u64 {
+    let mut cur = std::io::Cursor::new(entry_payload);
+    while let Ok(Some((id, _))) = read_vint_id(&mut cur) {
+        let Ok((sz_opt, _)) = read_vint_size(&mut cur) else { break };
+        let sz = sz_opt.unwrap_or(0) as usize;
+        if id == ID_TRACK_NUMBER && sz > 0 && sz <= 8 {
+            let mut b = vec![0u8; sz];
+            if cur.read_exact(&mut b).is_ok() {
+                let mut val = 0u64;
+                for byte in b {
+                    val = (val << 8) | byte as u64;
+                }
+                if val > 0 {
+                    return val;
+                }
+            }
+        } else {
+            let _ = cur.seek(SeekFrom::Current(sz as i64));
+        }
+    }
+    1
+}
+
 fn rewrite_track_number(entry_payload: &[u8], new_num: u64) -> Vec<u8> {
     let mut out = Vec::with_capacity(entry_payload.len());
     let mut cur = std::io::Cursor::new(entry_payload);
@@ -438,7 +475,7 @@ fn rewrite_track_number(entry_payload: &[u8], new_num: u64) -> Vec<u8> {
     out
 }
 
-fn extract_block_from_group(group_bytes: &[u8], cluster_ts: i64, scale_factor: f64) -> Option<(i64, Vec<u8>)> {
+fn extract_block_from_group(group_bytes: &[u8], cluster_ts: i64, scale_factor: f64) -> Option<(u64, i64, Vec<u8>)> {
     let mut cur = std::io::Cursor::new(group_bytes);
     while let Ok(Some((id, _))) = read_vint_id(&mut cur) {
         let Ok((sz_opt, _)) = read_vint_size(&mut cur) else { break };
@@ -448,11 +485,11 @@ fn extract_block_from_group(group_bytes: &[u8], cluster_ts: i64, scale_factor: f
             break;
         }
         if id == ID_BLOCK && buf.len() >= 4 {
-            let (_, tlen) = decode_vint_u64(&buf)?;
+            let (tnum, tlen) = decode_vint_u64(&buf)?;
             if tlen + 3 <= buf.len() {
                 let rel = i16::from_be_bytes([buf[tlen], buf[tlen + 1]]) as i64;
                 let abs_ts = ((cluster_ts + rel) as f64 * scale_factor).round() as i64;
-                return Some((abs_ts, buf[tlen + 2..].to_vec()));
+                return Some((tnum, abs_ts, buf[tlen + 2..].to_vec()));
             }
         }
     }
@@ -465,19 +502,54 @@ pub fn mux_webm_files(
     audio_path: Option<&Path>,
     out_path: &Path,
 ) -> Result<(), BarqBeamError> {
-    let (mut v_cur, v_meta) = WebmCursor::open(video_path, 1)?;
-    let mut a_pair = if let Some(ap) = audio_path {
-        Some(WebmCursor::open(ap, 2)?)
-    } else {
-        None
-    };
+    mux_webm_files_with_options(video_path, audio_path, out_path, 0.0, 0.0, None, false)
+}
 
-    let doc_type = if v_meta.doc_type == "matroska"
-        || a_pair.as_ref().map(|(_, m)| m.doc_type == "matroska").unwrap_or(false)
-    {
-        "matroska"
+/// Remux one or two WebM/Matroska files with optional clip trimming, per-track time offsets,
+/// and audio-only track extraction.
+pub fn mux_webm_files_with_options(
+    video_path: &Path,
+    audio_path: Option<&Path>,
+    out_path: &Path,
+    video_base_sec: f64,
+    audio_base_sec: f64,
+    clip: Option<crate::media::ClipRange>,
+    audio_only: bool,
+) -> Result<(), BarqBeamError> {
+    let v_base_ms = (video_base_sec * 1000.0).round() as i64;
+    let a_base_ms = (audio_base_sec * 1000.0).round() as i64;
+
+    let (mut v_cur_opt, v_meta_opt, mut a_pair, doc_type, single_audio_track) = if audio_only {
+        let (aud_path, base_ms) = match audio_path {
+            Some(ap) => (ap, a_base_ms),
+            None => (video_path, v_base_ms),
+        };
+        let (a_cur, a_meta) = WebmCursor::open(aud_path, 2, base_ms)?;
+        if a_meta.track_type != 2 {
+            return Err(BarqBeamError::InvalidOperation(
+                "No audio track found in WebM stream".to_string(),
+            ));
+        }
+        let dt = a_meta.doc_type.clone();
+        (None, None, Some((a_cur, a_meta)), dt, true)
     } else {
-        "webm"
+        let (v_cur, v_meta) = WebmCursor::open(video_path, 1, v_base_ms)?;
+        let a_p = if let Some(ap) = audio_path {
+            Some(WebmCursor::open(ap, 2, a_base_ms)?)
+        } else {
+            None
+        };
+        let dt = if v_meta.doc_type == "matroska"
+            || a_p
+                .as_ref()
+                .map(|(_, m)| m.doc_type == "matroska")
+                .unwrap_or(false)
+        {
+            "matroska".to_string()
+        } else {
+            "webm".to_string()
+        };
+        (Some(v_cur), Some(v_meta), a_p, dt, false)
     };
 
     if let Some(parent) = out_path.parent() {
@@ -523,11 +595,20 @@ pub fn mux_webm_files(
 
     // Tracks
     let mut tracks_body = Vec::new();
-    let v_entry = rewrite_track_number(&v_meta.raw_entry_payload, 1);
-    write_element(&mut tracks_body, ID_TRACK_ENTRY, &v_entry);
-    if let Some((_, ref a_meta)) = a_pair {
-        let a_entry = rewrite_track_number(&a_meta.raw_entry_payload, 2);
-        write_element(&mut tracks_body, ID_TRACK_ENTRY, &a_entry);
+    if single_audio_track {
+        if let Some((_, ref a_meta)) = a_pair {
+            let a_entry = rewrite_track_number(&a_meta.raw_entry_payload, 1);
+            write_element(&mut tracks_body, ID_TRACK_ENTRY, &a_entry);
+        }
+    } else {
+        if let Some(ref v_meta) = v_meta_opt {
+            let v_entry = rewrite_track_number(&v_meta.raw_entry_payload, 1);
+            write_element(&mut tracks_body, ID_TRACK_ENTRY, &v_entry);
+        }
+        if let Some((_, ref a_meta)) = a_pair {
+            let a_entry = rewrite_track_number(&a_meta.raw_entry_payload, 2);
+            write_element(&mut tracks_body, ID_TRACK_ENTRY, &a_entry);
+        }
     }
     let mut tracks_box = Vec::new();
     write_element(&mut tracks_box, ID_TRACKS, &tracks_body);
@@ -559,35 +640,20 @@ pub fn mux_webm_files(
         Ok(())
     };
 
-    loop {
-        let next_choice = match (&v_cur.peeked, a_pair.as_ref().and_then(|(c, _)| c.peeked.as_ref())) {
-            (Some(vb), Some(ab)) => {
-                if vb.abs_ts <= ab.abs_ts {
-                    Some((1u64, vb.clone()))
-                } else {
-                    Some((2u64, ab.clone()))
-                }
-            }
-            (Some(vb), None) => Some((1u64, vb.clone())),
-            (None, Some(ab)) => Some((2u64, ab.clone())),
-            (None, None) => None,
-        };
-
-        let Some((track_num, blk)) = next_choice else {
-            break;
-        };
-
-        if track_num == 1 {
-            v_cur.advance()?;
-        } else if let Some((ref mut ac, _)) = a_pair {
-            ac.advance()?;
-        }
-
-        max_ts = max_ts.max(blk.abs_ts);
-        let need_new_cluster = match cur_cluster_ts {
+    let write_block = |w: &mut BufWriter<File>,
+                       cur_ts: &mut Option<i64>,
+                       blocks: &mut Vec<u8>,
+                       cues: &mut Vec<(u64, u64)>,
+                       max_ts: &mut i64,
+                       track_num: u64,
+                       out_ts: i64,
+                       blk: &MediaBlock|
+     -> Result<(), BarqBeamError> {
+        *max_ts = (*max_ts).max(out_ts);
+        let need_new_cluster = match *cur_ts {
             None => true,
             Some(cts) => {
-                let delta = blk.abs_ts - cts;
+                let delta = out_ts - cts;
                 (delta >= CLUSTER_SPAN_TICKS)
                     || (track_num == 1 && blk.is_keyframe && delta >= 1000)
                     || (delta > 30_000)
@@ -595,24 +661,221 @@ pub fn mux_webm_files(
         };
 
         if need_new_cluster {
-            flush_cluster(&mut w, &mut cur_cluster_ts, &mut cur_cluster_blocks, &mut cues)?;
-            cur_cluster_ts = Some(blk.abs_ts.max(0));
+            flush_cluster(w, cur_ts, blocks, cues)?;
+            *cur_ts = Some(out_ts.max(0));
         }
 
-        let cts = cur_cluster_ts.unwrap_or(0);
-        let rel_ts = (blk.abs_ts - cts).clamp(i16::MIN as i64, i16::MAX as i64) as i16;
+        let cts = cur_ts.unwrap_or(0);
+        let rel_ts = (out_ts - cts).clamp(i16::MIN as i64, i16::MAX as i64) as i16;
         let mut block_payload = Vec::with_capacity(3 + blk.body_after_track.len());
         block_payload.extend_from_slice(&encode_vint_size(track_num));
         block_payload.extend_from_slice(&rel_ts.to_be_bytes());
         block_payload.extend_from_slice(&blk.body_after_track);
 
         if blk.is_simple {
-            write_element(&mut cur_cluster_blocks, ID_SIMPLE_BLOCK, &block_payload);
+            write_element(blocks, ID_SIMPLE_BLOCK, &block_payload);
         } else {
             let mut bg = Vec::with_capacity(4 + block_payload.len());
             write_element(&mut bg, ID_BLOCK, &block_payload);
-            write_element(&mut cur_cluster_blocks, ID_BLOCK_GROUP, &bg);
+            write_element(blocks, ID_BLOCK_GROUP, &bg);
         }
+        Ok(())
+    };
+
+    let start_ms_opt = clip.map(|c| (c.start_sec * 1000.0).round() as i64);
+    let end_ms_opt = clip.and_then(|c| c.end_sec.map(|e| (e * 1000.0).round() as i64));
+    let mut anchor_ms: Option<i64> = if clip.is_some() { None } else { Some(0) };
+    let mut gop_buf: Vec<MediaBlock> = Vec::new();
+    let mut audio_buf: VecDeque<MediaBlock> = VecDeque::new();
+    let mut v_stopped = v_cur_opt.is_none();
+    let mut a_stopped = a_pair.is_none();
+
+    loop {
+        let v_blk = if !v_stopped {
+            v_cur_opt.as_ref().and_then(|c| c.peeked.as_ref())
+        } else {
+            None
+        };
+        let a_blk = if !a_stopped {
+            a_pair.as_ref().and_then(|(c, _)| c.peeked.as_ref())
+        } else {
+            None
+        };
+
+        let next_choice = match (v_blk, a_blk) {
+            (Some(vb), Some(ab)) => {
+                if vb.abs_ts <= ab.abs_ts {
+                    Some((1u64, vb.clone()))
+                } else {
+                    Some((if single_audio_track { 1u64 } else { 2u64 }, ab.clone()))
+                }
+            }
+            (Some(vb), None) => Some((1u64, vb.clone())),
+            (None, Some(ab)) => Some((if single_audio_track { 1u64 } else { 2u64 }, ab.clone())),
+            (None, None) => None,
+        };
+
+        let Some((track_num, blk)) = next_choice else {
+            break;
+        };
+
+        let came_from_video = !single_audio_track && track_num == 1;
+        if came_from_video {
+            if let Some(ref mut vc) = v_cur_opt {
+                vc.advance()?;
+            }
+        } else if let Some((ref mut ac, _)) = a_pair {
+            ac.advance()?;
+        }
+
+        if let Some(anc) = anchor_ms {
+            if let Some(end_ms) = end_ms_opt {
+                if blk.abs_ts >= end_ms {
+                    if came_from_video {
+                        v_stopped = true;
+                    } else {
+                        a_stopped = true;
+                    }
+                    if v_stopped && a_stopped {
+                        break;
+                    }
+                    continue;
+                }
+            }
+            let out_ts = blk.abs_ts - anc;
+            write_block(
+                &mut w,
+                &mut cur_cluster_ts,
+                &mut cur_cluster_blocks,
+                &mut cues,
+                &mut max_ts,
+                track_num,
+                out_ts,
+                &blk,
+            )?;
+            continue;
+        }
+
+        // Clip seek pre-anchor phase (`start_ms_opt` is `Some`)
+        let start_ms = start_ms_opt.unwrap_or(0);
+        if single_audio_track {
+            if blk.abs_ts < start_ms {
+                continue;
+            }
+            let anc = blk.abs_ts;
+            anchor_ms = Some(anc);
+            if end_ms_opt.is_some_and(|e| blk.abs_ts >= e) {
+                break;
+            }
+            write_block(
+                &mut w,
+                &mut cur_cluster_ts,
+                &mut cur_cluster_blocks,
+                &mut cues,
+                &mut max_ts,
+                1,
+                0,
+                &blk,
+            )?;
+        } else if came_from_video {
+            if blk.abs_ts < start_ms {
+                if blk.is_keyframe {
+                    gop_buf.clear();
+                    while let Some(front) = audio_buf.front() {
+                        if front.abs_ts < blk.abs_ts {
+                            audio_buf.pop_front();
+                        } else {
+                            break;
+                        }
+                    }
+                }
+                gop_buf.push(blk);
+            } else {
+                if blk.is_keyframe {
+                    gop_buf.clear();
+                }
+                let anc = gop_buf.first().map(|b| b.abs_ts).unwrap_or(blk.abs_ts);
+                anchor_ms = Some(anc);
+
+                gop_buf.push(blk);
+                let mut vi = 0usize;
+                while let Some(front) = audio_buf.front() {
+                    if front.abs_ts < anc {
+                        audio_buf.pop_front();
+                    } else {
+                        break;
+                    }
+                }
+                while vi < gop_buf.len() || !audio_buf.is_empty() {
+                    let take_v = match (gop_buf.get(vi), audio_buf.front()) {
+                        (Some(vb), Some(ab)) => vb.abs_ts <= ab.abs_ts,
+                        (Some(_), None) => true,
+                        (None, Some(_)) => false,
+                        (None, None) => break,
+                    };
+                    if take_v {
+                        let b = &gop_buf[vi];
+                        vi += 1;
+                        if end_ms_opt.is_some_and(|e| b.abs_ts >= e) {
+                            v_stopped = true;
+                            continue;
+                        }
+                        write_block(
+                            &mut w,
+                            &mut cur_cluster_ts,
+                            &mut cur_cluster_blocks,
+                            &mut cues,
+                            &mut max_ts,
+                            1,
+                            b.abs_ts - anc,
+                            b,
+                        )?;
+                    } else if let Some(b) = audio_buf.pop_front() {
+                        if end_ms_opt.is_some_and(|e| b.abs_ts >= e) {
+                            a_stopped = true;
+                            continue;
+                        }
+                        write_block(
+                            &mut w,
+                            &mut cur_cluster_ts,
+                            &mut cur_cluster_blocks,
+                            &mut cues,
+                            &mut max_ts,
+                            2,
+                            b.abs_ts - anc,
+                            &b,
+                        )?;
+                    }
+                }
+                gop_buf.clear();
+            }
+        } else {
+            // Audio block arriving before clip video anchor
+            if let Some(first_kf) = gop_buf.first().map(|b| b.abs_ts) {
+                while let Some(front) = audio_buf.front() {
+                    if front.abs_ts < first_kf {
+                        audio_buf.pop_front();
+                    } else {
+                        break;
+                    }
+                }
+            } else {
+                while let Some(front) = audio_buf.front() {
+                    if blk.abs_ts - front.abs_ts > 15_000 {
+                        audio_buf.pop_front();
+                    } else {
+                        break;
+                    }
+                }
+            }
+            audio_buf.push_back(blk);
+        }
+    }
+
+    if clip.is_some() && anchor_ms.is_none() {
+        return Err(BarqBeamError::InvalidOperation(
+            "Clip start time exceeds media duration".to_string(),
+        ));
     }
 
     flush_cluster(&mut w, &mut cur_cluster_ts, &mut cur_cluster_blocks, &mut cues)?;
@@ -699,7 +962,7 @@ mod tests {
 
         mux_webm_files(&v_path, Some(&a_path), &out_path).unwrap();
 
-        let (cur_v, meta_v) = WebmCursor::open(&out_path, 1).unwrap();
+        let (cur_v, meta_v) = WebmCursor::open(&out_path, 1, 0).unwrap();
         assert_eq!(meta_v.doc_type, "webm");
         assert!(cur_v.peeked.is_some());
 
@@ -708,6 +971,94 @@ mod tests {
         assert!(bytes.windows(4).any(|w| w == b"webm"));
         assert!(bytes.windows(5).any(|w| w == b"V_VP9"));
         assert!(bytes.windows(6).any(|w| w == b"A_OPUS"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn make_timed_webm(path: &Path, is_video: bool, block_ms: &[i16], kf_indices: &[usize]) {
+        let mut ebml = Vec::new();
+        write_element(&mut ebml, ID_DOC_TYPE, b"webm");
+        let mut file = Vec::new();
+        write_element(&mut file, ID_EBML, &ebml);
+
+        let mut seg = Vec::new();
+        let mut info = Vec::new();
+        write_uint_element(&mut info, ID_TIMESCALE, 1_000_000);
+        write_element(&mut seg, ID_INFO, &info);
+
+        let mut te = Vec::new();
+        write_uint_element(&mut te, ID_TRACK_NUMBER, 1);
+        write_uint_element(&mut te, ID_TRACK_TYPE, if is_video { 1 } else { 2 });
+        write_element(&mut te, 0x86, if is_video { b"V_VP9" } else { b"A_OPUS" });
+        let mut tracks = Vec::new();
+        write_element(&mut tracks, ID_TRACK_ENTRY, &te);
+        write_element(&mut seg, ID_TRACKS, &tracks);
+
+        let mut cl = Vec::new();
+        write_uint_element(&mut cl, ID_CLUSTER_TS, 0);
+        for (idx, &ts) in block_ms.iter().enumerate() {
+            let mut sb = Vec::new();
+            sb.push(0x81);
+            sb.extend_from_slice(&ts.to_be_bytes());
+            sb.push(if kf_indices.contains(&idx) { 0x80 } else { 0x00 });
+            sb.extend_from_slice(if is_video { &[0xAA, 0xBB] } else { &[0x11, 0x22] });
+            write_element(&mut cl, ID_SIMPLE_BLOCK, &sb);
+        }
+        write_element(&mut seg, ID_CLUSTER, &cl);
+        write_element(&mut file, ID_SEGMENT, &seg);
+        std::fs::write(path, file).unwrap();
+    }
+
+    #[test]
+    fn test_webm_clip_and_audio_only_extraction() {
+        let dir = std::env::temp_dir().join(format!("barqbeam_webm_clip_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let v_path = dir.join("v.webm");
+        let a_path = dir.join("a.webm");
+        let out_clip = dir.join("clip.webm");
+        let out_aud = dir.join("audio.webm");
+
+        // Video blocks at 0, 1000, 2000 (KF), 3000, 4000, 5000 (plus 5.0s base -> 5..10s)
+        make_timed_webm(&v_path, true, &[0, 1000, 2000, 3000, 4000, 5000], &[0, 2]);
+        // Audio blocks every 500ms at 0..5500 (plus 4.5s base -> 4.5..10.0s)
+        let a_ts: Vec<i16> = (0..12).map(|i| i * 500).collect();
+        let a_kfs: Vec<usize> = (0..12).collect();
+        make_timed_webm(&a_path, false, &a_ts, &a_kfs);
+
+        // Clip 7.5s..9.2s -> video snaps to KF at 2000+5000=7000ms (7.0s), rebased to 0ms!
+        let clip = crate::media::ClipRange::from_options(Some(7.5), Some(9.2))
+            .unwrap()
+            .unwrap();
+        mux_webm_files_with_options(&v_path, Some(&a_path), &out_clip, 5.0, 4.5, Some(clip), false)
+            .unwrap();
+
+        let (mut cv, _) = WebmCursor::open(&out_clip, 1, 0).unwrap();
+        let mut v_times = Vec::new();
+        while let Some(b) = cv.peeked.take() {
+            v_times.push(b.abs_ts);
+            cv.advance().unwrap();
+        }
+        assert_eq!(v_times, vec![0, 1000, 2000]); // original 7s, 8s, 9s rebased to 0, 1000, 2000ms
+
+        let (mut ca_clip, _) = WebmCursor::open(&out_clip, 2, 0).unwrap();
+        let mut a_clip_times = Vec::new();
+        while let Some(b) = ca_clip.peeked.take() {
+            a_clip_times.push(b.abs_ts);
+            ca_clip.advance().unwrap();
+        }
+        assert_eq!(a_clip_times, vec![0, 500, 1000, 1500, 2000]); // aligned to 7.0s anchor through 9.0s (< 9.2s)
+
+        mux_webm_files_with_options(&v_path, Some(&a_path), &out_aud, 5.0, 4.5, Some(clip), true)
+            .unwrap();
+        let (mut ca, ameta) = WebmCursor::open(&out_aud, 2, 0).unwrap();
+        assert_eq!(ameta.track_type, 2);
+        let mut a_times = Vec::new();
+        while let Some(b) = ca.peeked.take() {
+            a_times.push(b.abs_ts);
+            ca.advance().unwrap();
+        }
+        // Audio starts >= 7500ms (4500+3000=7500 -> rebased 0ms) up to < 9200ms (8000=500, 8500=1000, 9000=1500)
+        assert_eq!(a_times, vec![0, 500, 1000, 1500]);
 
         let _ = std::fs::remove_dir_all(&dir);
     }

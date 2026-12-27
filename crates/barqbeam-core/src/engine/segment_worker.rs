@@ -54,7 +54,13 @@ pub(crate) fn apply_request_headers(
             let lower = k.to_ascii_lowercase();
             if matches!(
                 lower.as_str(),
-                "range" | "host" | "content-length" | "connection" | "transfer-encoding"
+                "range"
+                    | "if-range"
+                    | "accept-encoding"
+                    | "host"
+                    | "content-length"
+                    | "connection"
+                    | "transfer-encoding"
             ) {
                 continue;
             }
@@ -64,6 +70,8 @@ pub(crate) fn apply_request_headers(
             request = request.header(k.as_str(), v.as_str());
         }
     }
+
+    request = request.header(reqwest::header::ACCEPT_ENCODING, "identity");
 
     if let Some(cookie_str) = cookies {
         if !cookie_str.trim().is_empty() {
@@ -473,6 +481,31 @@ pub struct SegmentWorker {
     end_atomic: Option<Arc<AtomicU64>>,
     already_downloaded_total: u64,
     adaptive: Option<Arc<crate::engine::AdaptiveConcurrency>>,
+    etag: Option<String>,
+    last_modified: Option<String>,
+}
+
+pub(crate) fn pick_if_range_validator<'a>(
+    etag: Option<&'a str>,
+    last_modified: Option<&'a str>,
+) -> Option<&'a str> {
+    if let Some(tag) = etag.map(str::trim).filter(|t| !t.is_empty()) {
+        if !tag.starts_with("W/") && !tag.starts_with("w/") {
+            return Some(tag);
+        }
+    }
+    last_modified.map(str::trim).filter(|lm| !lm.is_empty())
+}
+
+pub(crate) fn has_unsafe_content_encoding(headers: &reqwest::header::HeaderMap) -> bool {
+    headers
+        .get(reqwest::header::CONTENT_ENCODING)
+        .and_then(|v| v.to_str().ok())
+        .map(|val| {
+            let trimmed = val.trim();
+            !trimmed.is_empty() && !trimmed.eq_ignore_ascii_case("identity")
+        })
+        .unwrap_or(false)
 }
 
 impl SegmentWorker {
@@ -552,6 +585,8 @@ impl SegmentWorker {
             end_atomic,
             already_downloaded_total,
             adaptive: None,
+            etag: None,
+            last_modified: None,
         }
     }
 
@@ -559,6 +594,25 @@ impl SegmentWorker {
     pub fn with_adaptive(mut self, adaptive: Arc<crate::engine::AdaptiveConcurrency>) -> Self {
         self.adaptive = Some(adaptive);
         self
+    }
+
+    /// Attach origin validators (`ETag` / `Last-Modified`) for per-segment `If-Range` guards.
+    pub fn with_validators(
+        mut self,
+        etag: Option<String>,
+        last_modified: Option<String>,
+    ) -> Self {
+        self.etag = etag;
+        self.last_modified = last_modified;
+        self
+    }
+
+    async fn sync_file_data(file: &Arc<std::fs::File>) -> Result<(), BarqBeamError> {
+        let file_sync = Arc::clone(file);
+        tokio::task::spawn_blocking(move || file_sync.sync_data())
+            .await
+            .map_err(|e| BarqBeamError::Unknown(format!("sync_data panic: {}", e)))??;
+        Ok(())
     }
 
     fn current_end(&self) -> u64 {
@@ -655,6 +709,7 @@ impl SegmentWorker {
         loop {
             if self.cancelled.load(Ordering::Acquire) {
                 self.flush_write_buf(&std_file, &mut write_buf).await?;
+                Self::sync_file_data(&std_file).await?;
                 self.save_progress().await?;
                 if let Some(ref coord) = self.coordinator {
                     coord.mark_finished(self.segment.index);
@@ -664,6 +719,7 @@ impl SegmentWorker {
 
             if self.paused.load(Ordering::Acquire) {
                 self.flush_write_buf(&std_file, &mut write_buf).await?;
+                Self::sync_file_data(&std_file).await?;
                 self.save_progress().await?;
                 if let Some(ref coord) = self.coordinator {
                     coord.mark_finished(self.segment.index);
@@ -680,13 +736,25 @@ impl SegmentWorker {
                 break;
             }
 
+            let if_range_val = if !unknown_size || start_byte > 0 {
+                pick_if_range_validator(self.etag.as_deref(), self.last_modified.as_deref())
+                    .map(str::to_string)
+            } else {
+                None
+            };
+
             let mut request = if unknown_size {
                 if start_byte == 0 {
                     self.client.get(&self.url)
                 } else {
-                    self.client
+                    let mut req = self
+                        .client
                         .get(&self.url)
-                        .header(reqwest::header::RANGE, format!("bytes={}-", start_byte))
+                        .header(reqwest::header::RANGE, format!("bytes={}-", start_byte));
+                    if let Some(ref validator) = if_range_val {
+                        req = req.header(reqwest::header::IF_RANGE, validator.as_str());
+                    }
+                    req
                 }
             } else {
                 let range_header = format!("bytes={}-{}", start_byte, current_end);
@@ -694,9 +762,14 @@ impl SegmentWorker {
                     "Segment {} requesting range: {}",
                     self.segment.index, range_header
                 );
-                self.client
+                let mut req = self
+                    .client
                     .get(&self.url)
-                    .header(reqwest::header::RANGE, range_header)
+                    .header(reqwest::header::RANGE, range_header);
+                if let Some(ref validator) = if_range_val {
+                    req = req.header(reqwest::header::IF_RANGE, validator.as_str());
+                }
+                req
             };
 
             request = apply_request_headers(
@@ -710,6 +783,12 @@ impl SegmentWorker {
             let status = response.status();
 
             if !status.is_success() && status != StatusCode::PARTIAL_CONTENT {
+                if status == StatusCode::PRECONDITION_FAILED {
+                    return Err(BarqBeamError::LinkExpired {
+                        status: 412,
+                        url: self.url.clone(),
+                    });
+                }
                 if status.as_u16() == 429 || status.as_u16() == 503 {
                     if let Some(ref adaptive) = self.adaptive {
                         adaptive.record_throttle(crate::engine::parse_retry_after(response.headers()));
@@ -725,28 +804,67 @@ impl SegmentWorker {
                 .await);
             }
 
-            // Guard against a server ignoring Range when resuming non-zero offsets.
-            if start_byte > 0 && status == StatusCode::OK {
-                if self.coordinator.is_some() || self.segment.index > 0 {
+            if status == StatusCode::PARTIAL_CONTENT {
+                if has_unsafe_content_encoding(response.headers()) {
                     return Err(BarqBeamError::ResumeNotSupported);
                 }
-                warn!(
-                    "Server returned 200 OK instead of 206 for resume offset {}; restarting stream at byte 0",
-                    start_byte
-                );
-                let dropped = self.segment.downloaded;
-                self.segment.downloaded = 0;
-                if dropped > 0 {
-                    let _ = self.downloaded_bytes.fetch_update(
-                        Ordering::AcqRel,
-                        Ordering::Acquire,
-                        |cur| Some(cur.saturating_sub(dropped)),
-                    );
+                if let Some(expected_etag) = self
+                    .etag
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|t| !t.is_empty() && !t.starts_with("W/") && !t.starts_with("w/"))
+                {
+                    if let Some(resp_etag) = response
+                        .headers()
+                        .get(reqwest::header::ETAG)
+                        .and_then(|v| v.to_str().ok())
+                        .map(str::trim)
+                        .filter(|t| !t.is_empty())
+                    {
+                        if resp_etag != expected_etag {
+                            return Err(BarqBeamError::LinkExpired {
+                                status: 412,
+                                url: self.url.clone(),
+                            });
+                        }
+                    }
                 }
-                let file_trim = Arc::clone(&std_file);
-                tokio::task::spawn_blocking(move || file_trim.set_len(0))
-                    .await
-                    .map_err(|e| BarqBeamError::Unknown(format!("Truncate panic: {}", e)))??;
+            }
+
+            // Guard against `If-Range` rotation (`200 OK`) or a server ignoring `Range`.
+            if status == StatusCode::OK {
+                if if_range_val.is_some()
+                    && (start_byte > 0 || self.segment.index > 0 || self.coordinator.is_some())
+                {
+                    return Err(BarqBeamError::LinkExpired {
+                        status: 412,
+                        url: self.url.clone(),
+                    });
+                }
+                if start_byte > 0 {
+                    if self.coordinator.is_some() || self.segment.index > 0 {
+                        return Err(BarqBeamError::ResumeNotSupported);
+                    }
+                    warn!(
+                        "Server returned 200 OK instead of 206 for resume offset {}; restarting stream at byte 0",
+                        start_byte
+                    );
+                    let dropped = self.segment.downloaded;
+                    self.segment.downloaded = 0;
+                    if dropped > 0 {
+                        let _ = self.downloaded_bytes.fetch_update(
+                            Ordering::AcqRel,
+                            Ordering::Acquire,
+                            |cur| Some(cur.saturating_sub(dropped)),
+                        );
+                    }
+                    let file_trim = Arc::clone(&std_file);
+                    tokio::task::spawn_blocking(move || file_trim.set_len(0))
+                        .await
+                        .map_err(|e| BarqBeamError::Unknown(format!("Truncate panic: {}", e)))??;
+                } else if self.segment.index > 0 || self.coordinator.is_some() {
+                    return Err(BarqBeamError::ResumeNotSupported);
+                }
             }
 
             if unknown_size {
@@ -798,6 +916,7 @@ impl SegmentWorker {
             loop {
                 if self.cancelled.load(Ordering::Acquire) {
                     self.flush_write_buf(&std_file, &mut write_buf).await?;
+                    Self::sync_file_data(&std_file).await?;
                     self.save_progress().await?;
                     if let Some(ref coord) = self.coordinator {
                         coord.mark_finished(self.segment.index);
@@ -807,6 +926,7 @@ impl SegmentWorker {
 
                 if self.paused.load(Ordering::Acquire) {
                     self.flush_write_buf(&std_file, &mut write_buf).await?;
+                    Self::sync_file_data(&std_file).await?;
                     self.save_progress().await?;
                     if let Some(ref coord) = self.coordinator {
                         coord.mark_finished(self.segment.index);
@@ -838,6 +958,7 @@ impl SegmentWorker {
                             MAX_STALL_RECONNECTS
                         );
                         self.flush_write_buf(&std_file, &mut write_buf).await?;
+                        Self::sync_file_data(&std_file).await?;
                         self.save_progress().await?;
                         if stall_reconnects <= MAX_STALL_RECONNECTS {
                             should_reconnect = true;
@@ -901,6 +1022,7 @@ impl SegmentWorker {
 
                 if last_db_update.elapsed().as_secs() >= 2 {
                     self.flush_write_buf(&std_file, &mut write_buf).await?;
+                    Self::sync_file_data(&std_file).await?;
                     self.save_progress().await?;
                     if let Some(ref adaptive) = self.adaptive {
                         let delta = self.segment.downloaded.saturating_sub(adaptive_window_bytes);
@@ -947,6 +1069,7 @@ impl SegmentWorker {
                         stall_reconnects,
                         MAX_STALL_RECONNECTS
                     );
+                    Self::sync_file_data(&std_file).await?;
                     self.save_progress().await?;
                     continue;
                 }
@@ -1006,5 +1129,37 @@ impl SegmentWorker {
             .await?;
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use reqwest::header::{HeaderMap, HeaderValue, CONTENT_ENCODING};
+
+    #[test]
+    fn test_pick_if_range_validator_prefers_strong_etag() {
+        assert_eq!(
+            pick_if_range_validator(Some("\"abc-123\""), Some("Wed, 21 Oct 2026 07:28:00 GMT")),
+            Some("\"abc-123\"")
+        );
+        // Weak ETags cannot be used with strong If-Range per RFC 9110 §13.1.5
+        assert_eq!(
+            pick_if_range_validator(Some("W/\"weak\""), Some("Wed, 21 Oct 2026 07:28:00 GMT")),
+            Some("Wed, 21 Oct 2026 07:28:00 GMT")
+        );
+        assert_eq!(pick_if_range_validator(Some("w/\"weak\""), None), None);
+    }
+
+    #[test]
+    fn test_unsafe_content_encoding_guard() {
+        let mut h = HeaderMap::new();
+        assert!(!has_unsafe_content_encoding(&h));
+        h.insert(CONTENT_ENCODING, HeaderValue::from_static("identity"));
+        assert!(!has_unsafe_content_encoding(&h));
+        h.insert(CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+        assert!(has_unsafe_content_encoding(&h));
+        h.insert(CONTENT_ENCODING, HeaderValue::from_static("br"));
+        assert!(has_unsafe_content_encoding(&h));
     }
 }

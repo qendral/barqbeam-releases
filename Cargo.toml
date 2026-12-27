@@ -8,7 +8,7 @@ members = [
 ]
 
 [workspace.package]
-version = "1.2.0"
+version = "1.4.0"
 edition = "2021"
 authors = ["qendral"]
 license = "MIT"
@@ -51,8 +51,8 @@ indicatif = "0.17"
 console = "0.15"
 
 # Tauri
-tauri = { version = "2.0", features = [] }
-tauri-build = "2.0"
+tauri = { version = "2.13.1", features = [] }
+tauri-build = "2.8.1"
 
 # Internal crates
 barqbeam-core = { path = "crates/barqbeam-core" }
@@ -72,6 +72,9 @@ panic = "abort"
 strip = true
 
 [profile.release.package.barqbeam-desktop]
+codegen-units = 8
+
+[profile.release.package.barqbeam-core]
 codegen-units = 8
 
 [profile.release-final]

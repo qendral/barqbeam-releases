@@ -350,10 +350,46 @@ pub async fn fast_install_update(app_handle: AppHandle) -> Result<(), String> {
 
     #[cfg(windows)]
     {
-        std::process::Command::new(&temp_path)
-            .args(["/P", "/R"])
-            .spawn()
-            .map_err(|e| format!("Failed to launch installer: {}", e))?;
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+        let current_exe = std::env::current_exe().ok();
+        let inst_esc = temp_path.to_string_lossy().replace('\'', "''");
+        let launched = if let Some(exe_path) = current_exe {
+            let exe_esc = exe_path.to_string_lossy().replace('\'', "''");
+            let ps_script = format!(
+                "$i=0; while ($i -lt 20 -and (Get-Process -Name 'BarqBeam' -ErrorAction SilentlyContinue)) {{ Start-Sleep -Milliseconds 250; $i++ }}; \
+                 Start-Process -FilePath '{inst}' -ArgumentList '/P' -Wait; \
+                 Remove-Item -LiteralPath '{inst}' -Force -ErrorAction SilentlyContinue; \
+                 Start-Sleep -Milliseconds 400; \
+                 if (-not (Get-Process -Name 'BarqBeam' -ErrorAction SilentlyContinue)) {{ \
+                     if (Test-Path -LiteralPath '{exe}') {{ Start-Process -FilePath '{exe}' }} \
+                 }}",
+                inst = inst_esc,
+                exe = exe_esc
+            );
+            std::process::Command::new("powershell")
+                .args([
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-WindowStyle",
+                    "Hidden",
+                    "-Command",
+                    &ps_script,
+                ])
+                .creation_flags(CREATE_NO_WINDOW)
+                .spawn()
+                .is_ok()
+        } else {
+            false
+        };
+
+        if !launched {
+            std::process::Command::new(&temp_path)
+                .args(["/P", "/R"])
+                .spawn()
+                .map_err(|e| format!("Failed to launch installer: {}", e))?;
+        }
     }
 
     if let Some(state) = app_handle.try_state::<AppState>() {

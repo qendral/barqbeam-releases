@@ -11,12 +11,14 @@
 
 use crate::state::AppState;
 use axum::{
+    body::Body,
     extract::{
         ws::{Message, WebSocket},
         State, WebSocketUpgrade,
     },
-    http::{header, Method},
-    response::IntoResponse,
+    http::{header, HeaderMap, Method, Request, StatusCode},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
     routing::{get, post},
     Router,
 };
@@ -33,7 +35,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
 use tokio::sync::{broadcast, mpsc, oneshot, RwLock};
-use tower_http::cors::{Any, CorsLayer};
+use tower_http::cors::{AllowOrigin, CorsLayer};
 use uuid::Uuid;
 
 // ============================================================================
@@ -200,6 +202,150 @@ pub struct ServerState {
     pub core: BarqBeamCore,
     pub app_handle: AppHandle,
     pub ws_hub: Arc<WsRpcHub>,
+    pub bridge_token: String,
+}
+
+pub(crate) fn is_allowed_host(host: &str) -> bool {
+    let trimmed = host.trim().to_ascii_lowercase();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let bare = if let Some(rest) = trimmed.strip_prefix('[') {
+        let Some((inner, after)) = rest.split_once(']') else {
+            return false;
+        };
+        if !after.is_empty() {
+            let Some(port_s) = after.strip_prefix(':') else {
+                return false;
+            };
+            if port_s.is_empty() || !port_s.bytes().all(|b| b.is_ascii_digit()) {
+                return false;
+            }
+        }
+        format!("[{}]", inner)
+    } else if let Some((h, port_s)) = trimmed.rsplit_once(':') {
+        if port_s.is_empty() || !port_s.bytes().all(|b| b.is_ascii_digit()) {
+            return false;
+        }
+        h.to_string()
+    } else {
+        trimmed
+    };
+    matches!(bare.as_str(), "127.0.0.1" | "localhost" | "[::1]")
+}
+
+pub(crate) fn extract_extension_id_from_origin(origin: &str) -> Option<&str> {
+    let trimmed = origin.trim();
+    let id = trimmed
+        .strip_prefix("chrome-extension://")
+        .or_else(|| trimmed.strip_prefix("moz-extension://"))
+        .or_else(|| trimmed.strip_prefix("safari-web-extension://"))?;
+    if id.is_empty()
+        || id.len() > 128
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        return None;
+    }
+    Some(id)
+}
+
+pub(crate) fn is_allowed_extension_origin(origin: &str) -> bool {
+    extract_extension_id_from_origin(origin).is_some()
+}
+
+pub(crate) fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() || a.is_empty() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+pub(crate) fn extract_ws_token(query: Option<&str>) -> Option<String> {
+    for pair in query?.split('&') {
+        if let Some((k, v)) = pair.split_once('=') {
+            if k == "token" {
+                let decoded = urlencoding::decode(v).ok()?;
+                let trimmed = decoded.trim();
+                if !trimmed.is_empty() {
+                    return Some(trimmed.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
+async fn enforce_bridge_security(
+    State(state): State<SharedState>,
+    req: Request<Body>,
+    next: Next,
+) -> Response {
+    let headers = req.headers();
+    let host_ok = headers
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .map(is_allowed_host)
+        .unwrap_or(false);
+    if !host_ok {
+        return (StatusCode::FORBIDDEN, "Forbidden host").into_response();
+    }
+
+    let origin_str = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok());
+    if let Some(orig) = origin_str {
+        if !is_allowed_extension_origin(orig) {
+            return (StatusCode::FORBIDDEN, "Forbidden origin").into_response();
+        }
+    } else if let Some(sfs) = headers.get("sec-fetch-site").and_then(|v| v.to_str().ok()) {
+        let sfs_low = sfs.trim().to_ascii_lowercase();
+        if sfs_low == "cross-site" || sfs_low == "same-site" {
+            return (StatusCode::FORBIDDEN, "Forbidden cross-site request").into_response();
+        }
+    }
+
+    let method = req.method().clone();
+    let path = req.uri().path().to_string();
+
+    if method == Method::OPTIONS {
+        return next.run(req).await;
+    }
+
+    if method == Method::GET && path == "/ping" {
+        return next.run(req).await;
+    }
+
+    if method == Method::POST && path == "/api/native-host/register" {
+        if origin_str.is_some_and(is_allowed_extension_origin) {
+            return next.run(req).await;
+        }
+        return (StatusCode::FORBIDDEN, "Extension Origin required").into_response();
+    }
+
+    let query_token = if path == "/ws" {
+        extract_ws_token(req.uri().query())
+    } else {
+        None
+    };
+    let header_token = headers
+        .get("x-barqbeam-token")
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim);
+    let supplied = header_token.or(query_token.as_deref());
+
+    let expected = state.read().await.bridge_token.clone();
+    let authorized = supplied
+        .map(|s| constant_time_eq(s.as_bytes(), expected.as_bytes()))
+        .unwrap_or(false);
+    if !authorized {
+        return (StatusCode::UNAUTHORIZED, "Missing or invalid bridge token").into_response();
+    }
+
+    next.run(req).await
 }
 
 // ============================================================================
@@ -234,16 +380,27 @@ impl BrowserServer {
         let (shutdown_tx, _) = broadcast::channel::<()>(1);
         self.shutdown_tx = Some(shutdown_tx.clone());
 
+        let bridge_token = crate::native_host::load_or_create_bridge_token();
         let shared_state = Arc::new(RwLock::new(ServerState {
             core: self.core.clone(),
             app_handle: self.app_handle.clone(),
             ws_hub: self.ws_hub.clone(),
+            bridge_token,
         }));
 
         let cors = CorsLayer::new()
-            .allow_origin(Any)
+            .allow_origin(AllowOrigin::predicate(|origin, _| {
+                origin
+                    .to_str()
+                    .map(is_allowed_extension_origin)
+                    .unwrap_or(false)
+            }))
             .allow_methods([Method::GET, Method::POST, Method::OPTIONS])
-            .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION]);
+            .allow_headers([
+                header::CONTENT_TYPE,
+                header::AUTHORIZATION,
+                header::HeaderName::from_static("x-barqbeam-token"),
+            ]);
 
         let app = Router::new()
             // Health check — extension pings this to check if app is running
@@ -272,6 +429,10 @@ impl BrowserServer {
             .route("/api/media/extract", post(handle_extract_media))
             // WebSocket for real-time events + JIT RPC
             .route("/ws", get(handle_websocket))
+            .layer(middleware::from_fn_with_state(
+                shared_state.clone(),
+                enforce_bridge_security,
+            ))
             .layer(cors)
             .with_state(shared_state);
 
@@ -815,7 +976,9 @@ async fn handle_media_download(
         "cookies": req.media.cookies,
         "headers": merged_headers,
         "estimated_size": chosen_variant.and_then(|v| v.estimated_size),
+        "duration": req.media.duration,
         "variants": req.media.variants,
+        "audio_tracks": req.media.audio_tracks,
         // Pass media metadata for HLS/DASH/SABR/Dual-Track so start_media_download has full context
         "media_protocol": format!("{:?}", req.media.protocol).to_lowercase(),
         "media_master_url": if req.media.protocol == MediaProtocol::Direct {
@@ -936,17 +1099,43 @@ async fn handle_extract_media(
     }
 }
 
+#[derive(Debug, Clone, Serialize)]
+struct RegisterExtensionResponse {
+    success: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    token: Option<String>,
+    error: Option<String>,
+}
+
 /// POST /api/native-host/register — register Chrome/Edge native messaging host for extension ID
 async fn handle_register_native_host(
+    headers: HeaderMap,
+    State(state): State<SharedState>,
     axum::Json(req): axum::Json<RegisterExtensionRequest>,
 ) -> impl axum::response::IntoResponse {
-    match crate::native_host::register_native_host(&[req.extension_id]) {
-        Ok(_) => axum::Json(ControlResponse {
+    let origin_id = headers
+        .get(header::ORIGIN)
+        .and_then(|v| v.to_str().ok())
+        .and_then(extract_extension_id_from_origin);
+    let req_id = req.extension_id.trim();
+    if origin_id.is_none_or(|oid| !oid.eq_ignore_ascii_case(req_id)) {
+        return axum::Json(RegisterExtensionResponse {
+            success: false,
+            token: None,
+            error: Some("Extension ID does not match request Origin".to_string()),
+        });
+    }
+
+    let token = state.read().await.bridge_token.clone();
+    match crate::native_host::register_native_host(&[req_id.to_string()]) {
+        Ok(_) => axum::Json(RegisterExtensionResponse {
             success: true,
+            token: Some(token),
             error: None,
         }),
-        Err(e) => axum::Json(ControlResponse {
+        Err(e) => axum::Json(RegisterExtensionResponse {
             success: false,
+            token: None,
             error: Some(e),
         }),
     }
@@ -1088,4 +1277,45 @@ async fn handle_ws_connection(socket: WebSocket, state: SharedState) {
     // Cleanup
     forward_task.abort();
     send_task.abort();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_host_header_rebinding_guard() {
+        assert!(is_allowed_host("127.0.0.1:7899"));
+        assert!(is_allowed_host("localhost:7899"));
+        assert!(is_allowed_host("[::1]:7899"));
+        assert!(is_allowed_host("127.0.0.1"));
+        assert!(is_allowed_host("LOCALHOST"));
+        assert!(!is_allowed_host(""));
+        assert!(!is_allowed_host("evil.com:7899"));
+        assert!(!is_allowed_host("127.0.0.1.evil.com:7899"));
+        assert!(!is_allowed_host("localhost.attacker.test"));
+    }
+
+    #[test]
+    fn test_extension_origin_allowlist() {
+        assert!(is_allowed_extension_origin("chrome-extension://abcdefghijklmnop"));
+        assert!(is_allowed_extension_origin("moz-extension://1234-abcd-5678"));
+        assert!(!is_allowed_extension_origin("https://evil.com"));
+        assert!(!is_allowed_extension_origin("http://127.0.0.1:7899"));
+        assert!(!is_allowed_extension_origin("chrome-extension://abc/evil"));
+        assert!(!is_allowed_extension_origin("chrome-extension://"));
+    }
+
+    #[test]
+    fn test_constant_time_token_and_ws_query() {
+        assert!(constant_time_eq(b"secret123", b"secret123"));
+        assert!(!constant_time_eq(b"secret123", b"secret124"));
+        assert!(!constant_time_eq(b"secret123", b"secret"));
+        assert!(!constant_time_eq(b"", b""));
+        assert_eq!(
+            extract_ws_token(Some("foo=1&token=abc%20123&bar=2")).as_deref(),
+            Some("abc 123")
+        );
+        assert_eq!(extract_ws_token(Some("foo=1")), None);
+    }
 }

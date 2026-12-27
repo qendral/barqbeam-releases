@@ -41,6 +41,7 @@ const SWP_NOZORDER: u32 = 0x0004;
 const SWP_NOACTIVATE: u32 = 0x0010;
 
 const WM_DESTROY: u32 = 0x0002;
+const WM_CLOSE: u32 = 0x0010;
 const WM_PAINT: u32 = 0x000F;
 const WM_ERASEBKGND: u32 = 0x0014;
 const WM_SETICON: u32 = 0x0080;
@@ -192,7 +193,6 @@ extern "system" {
         param: isize,
     ) -> isize;
     fn DefWindowProcW(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> isize;
-    fn DestroyWindow(hwnd: isize) -> i32;
     fn ShowWindow(hwnd: isize, cmd: i32) -> i32;
     fn SetForegroundWindow(hwnd: isize) -> i32;
     fn UpdateWindow(hwnd: isize) -> i32;
@@ -1307,10 +1307,10 @@ fn handle_button_click(hwnd: isize, st: &mut PopupWindowState, action: BtnAction
                 let s = app.state::<AppState>();
                 let _ = s.with_core_async(|c| async move { c.cancel_download(id).await }).await;
             });
-            unsafe { DestroyWindow(hwnd); }
+            unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0); }
         }
         BtnAction::Hide | BtnAction::Close => unsafe {
-            DestroyWindow(hwnd);
+            PostMessageW(hwnd, WM_CLOSE, 0, 0);
         },
         BtnAction::OpenFile => {
             if let Ok(s) = st.snapshot.lock() {

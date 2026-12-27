@@ -306,6 +306,8 @@ impl DownloadTask {
         });
 
         let mut youtube_refreshed = false;
+        let mut rotated_restarted = false;
+        let mut single_stream_fallback = false;
         let transfer_result: Result<(), BarqBeamError> = loop {
             let attempt: Result<(), BarqBeamError> = async {
                 if self.download.segments.is_empty() {
@@ -437,6 +439,62 @@ impl DownloadTask {
                     }
                     break attempt;
                 }
+                Err(BarqBeamError::LinkExpired { status: 412, .. }) if !rotated_restarted => {
+                    if self.paused.load(Ordering::Acquire) {
+                        break Err(BarqBeamError::Paused);
+                    }
+                    warn!(
+                        "Origin file rotated (HTTP 412 / If-Range mismatch) for {}; restarting cleanly from byte 0",
+                        self.download.filename
+                    );
+                    rotated_restarted = true;
+                    let _ = tokio::fs::remove_file(&part_path).await;
+                    self.download.segments.clear();
+                    self.download.etag = None;
+                    self.download.last_modified = None;
+                    self.download.size = None;
+                    self.download.downloaded = 0;
+                    self.total_downloaded.store(0, Ordering::Release);
+                    self.cancelled.store(false, Ordering::Release);
+                    let _ = self.db.upsert_download(&self.download).await;
+                    let _ = self.event_tx.send(CoreEvent::DownloadUpdated {
+                        download: self.download.clone(),
+                    });
+                    continue;
+                }
+                Err(BarqBeamError::ResumeNotSupported) if !single_stream_fallback => {
+                    if self.paused.load(Ordering::Acquire) {
+                        break Err(BarqBeamError::Paused);
+                    }
+                    warn!(
+                        "Server ignored Range / served compressed partial body for {}; falling back to clean single stream",
+                        self.download.filename
+                    );
+                    single_stream_fallback = true;
+                    let _ = tokio::fs::remove_file(&part_path).await;
+                    let total_end = self
+                        .download
+                        .size
+                        .filter(|&s| s > 0)
+                        .map(|s| s - 1)
+                        .unwrap_or(u64::MAX);
+                    self.download.supports_range = false;
+                    self.download.segments = vec![Segment {
+                        index: 0,
+                        start: 0,
+                        end: total_end,
+                        downloaded: 0,
+                        complete: false,
+                    }];
+                    self.download.downloaded = 0;
+                    self.total_downloaded.store(0, Ordering::Release);
+                    self.cancelled.store(false, Ordering::Release);
+                    let _ = self.db.upsert_download(&self.download).await;
+                    let _ = self.event_tx.send(CoreEvent::DownloadUpdated {
+                        download: self.download.clone(),
+                    });
+                    continue;
+                }
                 other => break other,
             }
         };
@@ -563,6 +621,10 @@ impl DownloadTask {
             None,
             None,
             self.download.downloaded,
+        )
+        .with_validators(
+            self.download.etag.clone(),
+            self.download.last_modified.clone(),
         );
 
         let progress_handle = self.spawn_progress_reporter();
@@ -638,7 +700,11 @@ impl DownloadTask {
                 Some(end_atomic),
                 self.download.downloaded,
             )
-            .with_adaptive(adaptive.clone());
+            .with_adaptive(adaptive.clone())
+            .with_validators(
+                self.download.etag.clone(),
+                self.download.last_modified.clone(),
+            );
             let segment_index = seg.index;
             join_set.spawn(async move {
                 let result = worker.run().await;

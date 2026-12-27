@@ -8,7 +8,7 @@
 use crate::error::BarqBeamError;
 use crate::media::{MediaEncryptionKey, MediaSegmentSpec, ProtocolHandler};
 use barqbeam_types::{MediaProtocol, MediaVariant};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use url::Url;
 
 pub struct HlsHandler {
@@ -55,6 +55,8 @@ impl HlsHandler {
     fn parse_master_playlist(content: &str, base_url: &Url) -> Vec<MediaVariant> {
         // First collect separate audio groups `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="...",URI="..."`
         let mut audio_groups: HashMap<String, String> = HashMap::new();
+        let mut audio_entries: Vec<(bool, Option<String>, String)> = Vec::new();
+        let mut seen_audio_urls: HashSet<String> = HashSet::new();
         for raw_line in content.lines() {
             let line = raw_line.trim();
             if line.starts_with("#EXT-X-MEDIA:") {
@@ -70,7 +72,11 @@ impl HlsHandler {
                             .map(|v| v.eq_ignore_ascii_case("YES"))
                             .unwrap_or(false);
                         if is_default || !audio_groups.contains_key(&group_id) {
-                            audio_groups.insert(group_id, resolved);
+                            audio_groups.insert(group_id, resolved.clone());
+                        }
+                        if seen_audio_urls.insert(resolved.clone()) {
+                            let name = Self::parse_attribute(attrs, "NAME");
+                            audio_entries.push((is_default, name, resolved));
                         }
                     }
                 }
@@ -123,6 +129,31 @@ impl HlsHandler {
         }
 
         variants.sort_by(|a, b| b.bandwidth.unwrap_or(0).cmp(&a.bandwidth.unwrap_or(0)));
+
+        // Append standalone audio-only variants from `#EXT-X-MEDIA:TYPE=AUDIO` (default first)
+        audio_entries.sort_by_key(|(is_default, _, _)| std::cmp::Reverse(*is_default));
+        for (idx, (_, name, audio_uri)) in audio_entries.into_iter().enumerate() {
+            let label = match name {
+                Some(ref n) if idx > 0 && !n.trim().is_empty() => {
+                    format!("Audio M4A ({})", n.trim())
+                }
+                _ => "Audio M4A".to_string(),
+            };
+            variants.push(MediaVariant {
+                url: audio_uri,
+                label,
+                width: None,
+                height: None,
+                bandwidth: None,
+                codecs: None,
+                audio_only: true,
+                estimated_size: None,
+                audio_url: None,
+                audio_codecs: None,
+                container: Some("m4a".to_string()),
+            });
+        }
+
         variants
     }
 
@@ -168,7 +199,7 @@ impl HlsHandler {
         iv
     }
 
-    /// Parse a media playlist into rich segment descriptors (`#EXT-X-KEY`, `#EXT-X-MAP`, `#EXT-X-BYTERANGE`).
+    /// Parse a media playlist into rich segment descriptors (`#EXT-X-KEY`, `#EXT-X-MAP`, `#EXT-X-BYTERANGE`, `#EXTINF`).
     pub fn parse_rich_media_playlist(content: &str, base_url: &Url) -> Vec<MediaSegmentSpec> {
         let mut segments = Vec::new();
         let mut media_sequence: u64 = 0;
@@ -176,10 +207,21 @@ impl HlsHandler {
         let mut current_init: Option<(String, Option<(u64, u64)>)> = None;
         let mut next_byterange: Option<(u64, u64)> = None;
         let mut prev_range_end: Option<u64> = None;
+        let mut pending_dur: Option<f64> = None;
+        let mut cumulative_sec: f64 = 0.0;
 
         for raw_line in content.lines() {
             let line = raw_line.trim();
             if line.is_empty() {
+                continue;
+            }
+
+            if let Some(extinf) = line.strip_prefix("#EXTINF:") {
+                let dur_part = extinf.split(',').next().unwrap_or("").trim();
+                pending_dur = dur_part
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|d| d.is_finite() && *d >= 0.0);
                 continue;
             }
 
@@ -235,6 +277,12 @@ impl HlsHandler {
                 Some((u, r)) => (Some(u.clone()), *r),
                 None => (None, None),
             };
+            let duration_sec = pending_dur.take();
+            let start_sec = duration_sec.map(|d| {
+                let s = cumulative_sec;
+                cumulative_sec += d;
+                s
+            });
 
             segments.push(MediaSegmentSpec {
                 url: seg_url,
@@ -242,6 +290,8 @@ impl HlsHandler {
                 init_url,
                 init_byte_range,
                 encryption,
+                start_sec,
+                duration_sec,
             });
             media_sequence = media_sequence.saturating_add(1);
         }
@@ -426,13 +476,16 @@ media.mp4
     fn test_parse_master_with_audio_group() {
         let base = Url::parse("https://example.com/stream/master.m3u8").unwrap();
         let variants = HlsHandler::parse_master_playlist(MASTER_PLAYLIST, &base);
-        assert_eq!(variants.len(), 3);
+        assert_eq!(variants.len(), 4);
         assert_eq!(variants[0].label, "1080p");
         assert_eq!(
             variants[0].audio_url.as_deref(),
             Some("https://example.com/stream/audio/eng.m3u8")
         );
         assert!(variants[2].audio_url.is_none());
+        assert!(variants[3].audio_only);
+        assert_eq!(variants[3].label, "Audio M4A");
+        assert_eq!(variants[3].url, "https://example.com/stream/audio/eng.m3u8");
     }
 
     #[test]
@@ -442,6 +495,10 @@ media.mp4
         assert_eq!(segs.len(), 2);
         assert_eq!(segs[0].byte_range, Some((720, 1719)));
         assert_eq!(segs[1].byte_range, Some((1720, 3219)));
+        assert_eq!(segs[0].start_sec, Some(0.0));
+        assert_eq!(segs[0].duration_sec, Some(4.0));
+        assert_eq!(segs[1].start_sec, Some(4.0));
+        assert_eq!(segs[1].duration_sec, Some(4.0));
         assert_eq!(
             segs[0].init_url.as_deref(),
             Some("https://example.com/hls/init.mp4")

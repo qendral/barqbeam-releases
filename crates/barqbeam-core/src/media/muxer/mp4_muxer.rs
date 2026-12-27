@@ -6,6 +6,7 @@
 //!   written ahead of interleaved `mdat` chunks) using `< 16 MB` memory regardless of file size.
 
 use crate::error::BarqBeamError;
+use crate::media::hosters::SubtitleCue;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
@@ -14,10 +15,19 @@ use std::path::Path;
 const IO_COPY_CHUNK: usize = 512 * 1024;
 const INTERLEAVE_WINDOW_MS: u64 = 500;
 
+/// Soft subtitle track to embed as a `tx3g` timed-text stream inside an MP4 container.
+#[derive(Debug, Clone)]
+pub struct EmbeddedSubtitle {
+    pub language: String,
+    pub name: String,
+    pub cues: Vec<SubtitleCue>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrackKind {
     Video,
     Audio,
+    Subtitle,
 }
 
 #[derive(Debug, Clone)]
@@ -36,6 +46,7 @@ pub struct MuxTrack {
     pub timescale: u32,
     pub width: u32,
     pub height: u32,
+    pub language: Option<String>,
     /// Full payload of `stsd` after the 8-byte FullBox header (`entry_count` + SampleEntry box).
     pub stsd_payload: Vec<u8>,
     pub samples: Vec<SampleRef>,
@@ -147,18 +158,26 @@ pub fn extract_mp4_tracks(path: &Path, source_idx: usize) -> Result<Vec<MuxTrack
     let file = File::open(path)?;
     let file_len = file.metadata()?.len();
     let mut reader = BufReader::new(file);
+    extract_mp4_tracks_from_reader(&mut reader, file_len, source_idx)
+}
 
+/// Extract video/audio tracks + sample indices from any seekable MP4/fMP4 reader.
+pub fn extract_mp4_tracks_from_reader<R: Read + Seek>(
+    reader: &mut R,
+    file_len: u64,
+    source_idx: usize,
+) -> Result<Vec<MuxTrack>, BarqBeamError> {
     let mut traks: HashMap<u32, ParsedTrak> = HashMap::new();
     let mut order: Vec<u32> = Vec::new();
     let mut cursor = 0u64;
 
-    while let Some(hdr) = read_box_header_at(&mut reader, cursor, file_len)? {
+    while let Some(hdr) = read_box_header_at(reader, cursor, file_len)? {
         match &hdr.kind {
             b"moov" => {
-                parse_moov(&mut reader, &hdr, source_idx, &mut traks, &mut order)?;
+                parse_moov(reader, &hdr, source_idx, &mut traks, &mut order)?;
             }
             b"moof" => {
-                parse_moof(&mut reader, &hdr, source_idx, &mut traks)?;
+                parse_moof(reader, &hdr, source_idx, &mut traks)?;
             }
             _ => {}
         }
@@ -175,6 +194,7 @@ pub fn extract_mp4_tracks(path: &Path, source_idx: usize) -> Result<Vec<MuxTrack
                         timescale: if t.timescale > 0 { t.timescale } else { 90000 },
                         width: t.width,
                         height: t.height,
+                        language: None,
                         stsd_payload: t.stsd_payload,
                         samples: t.samples,
                     });
@@ -290,6 +310,7 @@ fn parse_mdia<R: Read + Seek>(
                     match &b[8..12] {
                         b"vide" => out.kind = Some(TrackKind::Video),
                         b"soun" => out.kind = Some(TrackKind::Audio),
+                        b"sbtl" | b"text" => out.kind = Some(TrackKind::Subtitle),
                         _ => {}
                     }
                 }
@@ -777,14 +798,23 @@ fn find_esds_patch_offsets(esds: &[u8]) -> Option<(Option<usize>, Option<usize>,
     Some((es_id_off, avg_off, max_off))
 }
 
-fn build_ftyp() -> Vec<u8> {
+fn build_ftyp(audio_only: bool) -> Vec<u8> {
     let mut payload = Vec::with_capacity(20);
-    payload.extend_from_slice(b"isom");
-    payload.extend_from_slice(&512u32.to_be_bytes());
-    payload.extend_from_slice(b"isom");
-    payload.extend_from_slice(b"iso2");
-    payload.extend_from_slice(b"avc1");
-    payload.extend_from_slice(b"mp41");
+    if audio_only {
+        payload.extend_from_slice(b"M4A ");
+        payload.extend_from_slice(&512u32.to_be_bytes());
+        payload.extend_from_slice(b"M4A ");
+        payload.extend_from_slice(b"isom");
+        payload.extend_from_slice(b"iso2");
+        payload.extend_from_slice(b"mp41");
+    } else {
+        payload.extend_from_slice(b"isom");
+        payload.extend_from_slice(&512u32.to_be_bytes());
+        payload.extend_from_slice(b"isom");
+        payload.extend_from_slice(b"iso2");
+        payload.extend_from_slice(b"avc1");
+        payload.extend_from_slice(b"mp41");
+    }
     let mut b = Vec::with_capacity(28);
     push_box(&mut b, b"ftyp", &payload);
     b
@@ -856,6 +886,18 @@ fn build_moov(
         let mut trak_payload = Vec::new();
 
         // tkhd (flags = 0x07: enabled | in_movie | in_preview)
+        let (layer_u16, alt_group_u16, volume_u16, ty_fp) = match track.kind {
+            TrackKind::Video => (0u16, 0u16, 0u16, 0u32),
+            TrackKind::Audio => (0u16, 1u16, 0x0100u16, 0u32),
+            TrackKind::Subtitle => ((-1i16) as u16, 2u16, 0u16, {
+                let vid_h = tracks
+                    .iter()
+                    .find(|t| t.kind == TrackKind::Video)
+                    .map(|t| t.height)
+                    .unwrap_or(720);
+                vid_h.saturating_sub(track.height) << 16
+            }),
+        };
         let mut tkhd = Vec::with_capacity(80);
         tkhd.extend_from_slice(&0u32.to_be_bytes()); // creation
         tkhd.extend_from_slice(&0u32.to_be_bytes()); // mod
@@ -863,19 +905,27 @@ fn build_moov(
         tkhd.extend_from_slice(&0u32.to_be_bytes()); // reserved
         tkhd.extend_from_slice(&track_dur_ms.to_be_bytes());
         tkhd.extend_from_slice(&[0u8; 8]); // reserved
-        tkhd.extend_from_slice(&0u16.to_be_bytes()); // layer
-        tkhd.extend_from_slice(&(if track.kind == TrackKind::Audio { 1u16 } else { 0u16 }).to_be_bytes());
-        tkhd.extend_from_slice(&(if track.kind == TrackKind::Audio { 0x0100u16 } else { 0u16 }).to_be_bytes());
+        tkhd.extend_from_slice(&layer_u16.to_be_bytes()); // layer
+        tkhd.extend_from_slice(&alt_group_u16.to_be_bytes()); // alternate_group
+        tkhd.extend_from_slice(&volume_u16.to_be_bytes()); // volume
         tkhd.extend_from_slice(&0u16.to_be_bytes()); // reserved
         for val in [
             0x0001_0000u32, 0, 0,
             0, 0x0001_0000u32, 0,
-            0, 0, 0x4000_0000u32,
+            0, ty_fp, 0x4000_0000u32,
         ] {
             tkhd.extend_from_slice(&val.to_be_bytes());
         }
-        let w_fp = if track.kind == TrackKind::Video { track.width << 16 } else { 0 };
-        let h_fp = if track.kind == TrackKind::Video { track.height << 16 } else { 0 };
+        let w_fp = if matches!(track.kind, TrackKind::Video | TrackKind::Subtitle) {
+            track.width << 16
+        } else {
+            0
+        };
+        let h_fp = if matches!(track.kind, TrackKind::Video | TrackKind::Subtitle) {
+            track.height << 16
+        } else {
+            0
+        };
         tkhd.extend_from_slice(&w_fp.to_be_bytes());
         tkhd.extend_from_slice(&h_fp.to_be_bytes());
         push_fullbox(&mut trak_payload, b"tkhd", 0, 0x07, &tkhd);
@@ -903,6 +953,7 @@ fn build_moov(
 
         // mdia
         let mut mdia_payload = Vec::new();
+        let packed_lang = pack_iso639_language(track.language.as_deref());
         let use_mdhd_64 = track_dur_raw > u32::MAX as u64;
         if use_mdhd_64 {
             let mut mdhd = Vec::with_capacity(32);
@@ -910,7 +961,7 @@ fn build_moov(
             mdhd.extend_from_slice(&0u64.to_be_bytes());
             mdhd.extend_from_slice(&track.timescale.max(1).to_be_bytes());
             mdhd.extend_from_slice(&track_dur_raw.to_be_bytes());
-            mdhd.extend_from_slice(&0x55C4u16.to_be_bytes());
+            mdhd.extend_from_slice(&packed_lang.to_be_bytes());
             mdhd.extend_from_slice(&0u16.to_be_bytes());
             push_fullbox(&mut mdia_payload, b"mdhd", 1, 0, &mdhd);
         } else {
@@ -919,7 +970,7 @@ fn build_moov(
             mdhd.extend_from_slice(&0u32.to_be_bytes());
             mdhd.extend_from_slice(&track.timescale.max(1).to_be_bytes());
             mdhd.extend_from_slice(&(track_dur_raw as u32).to_be_bytes());
-            mdhd.extend_from_slice(&0x55C4u16.to_be_bytes());
+            mdhd.extend_from_slice(&packed_lang.to_be_bytes());
             mdhd.extend_from_slice(&0u16.to_be_bytes());
             push_fullbox(&mut mdia_payload, b"mdhd", 0, 0, &mdhd);
         }
@@ -938,6 +989,11 @@ fn build_moov(
                 hdlr.extend_from_slice(&[0u8; 12]);
                 hdlr.extend_from_slice(b"SoundHandler\0");
             }
+            TrackKind::Subtitle => {
+                hdlr.extend_from_slice(b"sbtl");
+                hdlr.extend_from_slice(&[0u8; 12]);
+                hdlr.extend_from_slice(b"SubtitleHandler\0");
+            }
         }
         push_fullbox(&mut mdia_payload, b"hdlr", 0, 0, &hdlr);
 
@@ -949,6 +1005,9 @@ fn build_moov(
             }
             TrackKind::Audio => {
                 push_fullbox(&mut minf_payload, b"smhd", 0, 0, &[0u8; 4]);
+            }
+            TrackKind::Subtitle => {
+                push_fullbox(&mut minf_payload, b"nmhd", 0, 0, &[]);
             }
         }
         // dinf -> dref -> url
@@ -1177,7 +1236,8 @@ pub fn write_muxed_mp4(
         mdat_payload_len += byte_len;
     }
 
-    let ftyp = build_ftyp();
+    let is_audio_only = tracks.iter().all(|t| t.kind == TrackKind::Audio);
+    let ftyp = build_ftyp(is_audio_only);
     let use_64bit_mdat = mdat_payload_len + 8 > u32::MAX as u64;
     let mdat_hdr_len = if use_64bit_mdat { 16u64 } else { 8u64 };
 
@@ -1240,26 +1300,506 @@ pub fn write_muxed_mp4(
     Ok(())
 }
 
-/// Remux one or two MP4/fMP4/M4A files into a single unified fast-start `.mp4`.
+fn sample_times_sec(track: &MuxTrack, base_sec: f64) -> Vec<f64> {
+    let ts = track.timescale.max(1) as f64;
+    let mut cum = 0u64;
+    let mut times = Vec::with_capacity(track.samples.len());
+    for s in &track.samples {
+        times.push(base_sec + (cum as f64) / ts);
+        cum = cum.saturating_add(s.duration as u64);
+    }
+    times
+}
+
+fn pack_iso639_language(lang: Option<&str>) -> u16 {
+    let raw = lang
+        .unwrap_or("und")
+        .split(['-', '_'])
+        .next()
+        .unwrap_or("und")
+        .to_ascii_lowercase();
+    let code3 = match raw.as_str() {
+        "ar" | "ara" => "ara",
+        "en" | "eng" => "eng",
+        "fr" | "fra" | "fre" => "fra",
+        "es" | "spa" => "spa",
+        "de" | "deu" | "ger" => "deu",
+        "it" | "ita" => "ita",
+        "pt" | "por" => "por",
+        "ru" | "rus" => "rus",
+        "tr" | "tur" => "tur",
+        "ja" | "jpn" => "jpn",
+        "ko" | "kor" => "kor",
+        "zh" | "zho" | "chi" => "zho",
+        "hi" | "hin" => "hin",
+        "ur" | "urd" => "urd",
+        "id" | "ind" => "ind",
+        "nl" | "nld" | "dut" => "nld",
+        "pl" | "pol" => "pol",
+        s if s.len() == 3 && s.bytes().all(|b| b.is_ascii_lowercase()) => {
+            return (((s.as_bytes()[0] - 0x60) as u16) << 10)
+                | (((s.as_bytes()[1] - 0x60) as u16) << 5)
+                | ((s.as_bytes()[2] - 0x60) as u16);
+        }
+        _ => "und",
+    };
+    let b = code3.as_bytes();
+    (((b[0] - 0x60) as u16) << 10) | (((b[1] - 0x60) as u16) << 5) | ((b[2] - 0x60) as u16)
+}
+
+fn build_tx3g_stsd_payload(sub_w: u16, sub_h: u16) -> Vec<u8> {
+    let mut entry = Vec::with_capacity(64);
+    entry.extend_from_slice(&[0u8; 6]); // reserved
+    entry.extend_from_slice(&1u16.to_be_bytes()); // data_reference_index
+    entry.extend_from_slice(&0u32.to_be_bytes()); // displayFlags
+    entry.push(1u8); // horizontal_justification: center
+    entry.push((-1i8) as u8); // vertical_justification: bottom
+    entry.extend_from_slice(&[0u8, 0u8, 0u8, 0u8]); // background_color_rgba
+    // BoxRecord
+    entry.extend_from_slice(&0u16.to_be_bytes()); // top
+    entry.extend_from_slice(&0u16.to_be_bytes()); // left
+    entry.extend_from_slice(&sub_h.to_be_bytes()); // bottom
+    entry.extend_from_slice(&sub_w.to_be_bytes()); // right
+    // StyleRecord
+    entry.extend_from_slice(&0u16.to_be_bytes()); // startChar
+    entry.extend_from_slice(&0u16.to_be_bytes()); // endChar
+    entry.extend_from_slice(&1u16.to_be_bytes()); // fontID
+    entry.push(0u8); // face_style_flags
+    entry.push((sub_h / 3).clamp(18, 42) as u8); // font_size
+    entry.extend_from_slice(&[255u8, 255u8, 255u8, 255u8]); // text_color_rgba
+    // ftab child box
+    let mut ftab = Vec::with_capacity(16);
+    ftab.extend_from_slice(&1u16.to_be_bytes()); // entry_count
+    ftab.extend_from_slice(&1u16.to_be_bytes()); // fontID
+    let font_name = b"Sans-Serif";
+    ftab.push(font_name.len() as u8);
+    ftab.extend_from_slice(font_name);
+    push_box(&mut entry, b"ftab", &ftab);
+
+    let mut stsd = Vec::with_capacity(12 + entry.len());
+    stsd.extend_from_slice(&1u32.to_be_bytes());
+    push_box(&mut stsd, b"tx3g", &entry);
+    stsd
+}
+
+fn normalize_subtitle_cues<'a>(
+    sub: &'a EmbeddedSubtitle,
+    video_dur_ms: u64,
+    clip_anchor_ms: u64,
+) -> Vec<(u64, u64, &'a str)> {
+    let mut norm_cues: Vec<(u64, u64, &'a str)> = sub
+        .cues
+        .iter()
+        .filter_map(|c| {
+            let txt = c.text.trim();
+            if txt.is_empty() || c.end_ms <= clip_anchor_ms {
+                return None;
+            }
+            let s = c.start_ms.saturating_sub(clip_anchor_ms);
+            let mut e = c.end_ms.saturating_sub(clip_anchor_ms);
+            if video_dur_ms > 0 {
+                if s >= video_dur_ms {
+                    return None;
+                }
+                e = e.min(video_dur_ms);
+            }
+            if e <= s {
+                return None;
+            }
+            Some((s, e, txt))
+        })
+        .collect();
+
+    if norm_cues.is_empty() {
+        return norm_cues;
+    }
+    norm_cues.sort_by_key(|c| (c.0, c.1));
+    // Clamp overlapping rolling captions (e.g. YouTube ASR auto-captions) so the next
+    // cue always appears on time instead of waiting for the previous window to expire.
+    for i in 0..norm_cues.len().saturating_sub(1) {
+        let next_start = norm_cues[i + 1].0;
+        if norm_cues[i].1 > next_start {
+            norm_cues[i].1 = next_start;
+        }
+    }
+    norm_cues.retain(|c| c.1 > c.0);
+    norm_cues
+}
+
+fn fmt_srt_ts(ms: u64) -> String {
+    let total_s = ms / 1000;
+    let rem_ms = ms % 1000;
+    let h = total_s / 3600;
+    let m = (total_s % 3600) / 60;
+    let s = total_s % 60;
+    format!("{:02}:{:02}:{:02},{:03}", h, m, s, rem_ms)
+}
+
+fn write_sidecar_srt_from_cues(
+    media_out_path: &Path,
+    norm_cues: &[(u64, u64, &str)],
+) -> Result<(), BarqBeamError> {
+    if norm_cues.is_empty() {
+        return Ok(());
+    }
+    let mut srt = String::with_capacity(norm_cues.len() * 48);
+    for (idx, &(s, e, txt)) in norm_cues.iter().enumerate() {
+        srt.push_str(&format!(
+            "{}\n{} --> {}\n{}\n\n",
+            idx + 1,
+            fmt_srt_ts(s),
+            fmt_srt_ts(e),
+            txt
+        ));
+    }
+    std::fs::write(media_out_path.with_extension("srt"), srt)?;
+    Ok(())
+}
+
+/// Write a synced `<basename>.srt` sidecar next to a non-MP4 output (e.g. WebM).
+pub(crate) fn write_sidecar_srt_for_clip(
+    media_out_path: &Path,
+    sub: &EmbeddedSubtitle,
+    clip_anchor_sec: f64,
+    clip_end_sec: Option<f64>,
+) -> Result<(), BarqBeamError> {
+    let anchor_ms = (clip_anchor_sec.max(0.0) * 1000.0).round() as u64;
+    let dur_ms = clip_end_sec
+        .map(|end_s| (end_s.max(clip_anchor_sec) - clip_anchor_sec.max(0.0)) * 1000.0)
+        .map(|ms| ms.round() as u64)
+        .unwrap_or(0);
+    let norm = normalize_subtitle_cues(sub, dur_ms, anchor_ms);
+    write_sidecar_srt_from_cues(media_out_path, &norm)
+}
+
+fn build_tx3g_track(
+    sub: &EmbeddedSubtitle,
+    video_w: u32,
+    video_h: u32,
+    video_dur_ms: u64,
+    clip_anchor_ms: u64,
+    temp_path: &Path,
+    source_idx: usize,
+) -> Result<Option<(MuxTrack, Vec<(u64, u64, String)>)>, BarqBeamError> {
+    let norm_cues = normalize_subtitle_cues(sub, video_dur_ms, clip_anchor_ms);
+    if norm_cues.is_empty() {
+        return Ok(None);
+    }
+    let saved_cues: Vec<(u64, u64, String)> = norm_cues
+        .iter()
+        .map(|&(s, e, txt)| (s, e, txt.to_string()))
+        .collect();
+
+    let f = File::create(temp_path)?;
+    let mut w = BufWriter::new(f);
+    let mut offset = 0u64;
+    let mut cursor_ms = 0u64;
+    let mut samples: Vec<SampleRef> = Vec::with_capacity(norm_cues.len() * 2 + 1);
+
+    let write_empty = |dur: u64, w: &mut BufWriter<File>, off: &mut u64, out: &mut Vec<SampleRef>| -> Result<(), BarqBeamError> {
+        let mut rem = dur;
+        while rem > 0 {
+            let step = rem.min(u32::MAX as u64) as u32;
+            w.write_all(&[0u8, 0u8])?;
+            out.push(SampleRef {
+                source_idx,
+                offset: *off,
+                size: 2,
+                duration: step,
+                cts_offset: 0,
+                is_sync: true,
+            });
+            *off += 2;
+            rem -= step as u64;
+        }
+        Ok(())
+    };
+
+    for (s, e, txt) in norm_cues {
+        if s > cursor_ms {
+            write_empty(s - cursor_ms, &mut w, &mut offset, &mut samples)?;
+            cursor_ms = s;
+        }
+        let eff_start = cursor_ms;
+        if e <= eff_start {
+            continue;
+        }
+        let mut text_bytes = txt.as_bytes();
+        if text_bytes.len() > 65_000 {
+            let mut cut = 65_000;
+            while cut > 0 && !txt.is_char_boundary(cut) {
+                cut -= 1;
+            }
+            text_bytes = &txt.as_bytes()[..cut];
+        }
+        let sample_len = (2 + text_bytes.len()) as u32;
+        w.write_all(&(text_bytes.len() as u16).to_be_bytes())?;
+        w.write_all(text_bytes)?;
+        let dur = (e - eff_start).min(u32::MAX as u64) as u32;
+        samples.push(SampleRef {
+            source_idx,
+            offset,
+            size: sample_len,
+            duration: dur,
+            cts_offset: 0,
+            is_sync: true,
+        });
+        offset += sample_len as u64;
+        cursor_ms = eff_start + dur as u64;
+    }
+
+    if video_dur_ms > cursor_ms {
+        write_empty(video_dur_ms - cursor_ms, &mut w, &mut offset, &mut samples)?;
+    }
+    w.flush()?;
+
+    if samples.is_empty() {
+        return Ok(None);
+    }
+
+    let sub_w = video_w.clamp(320, u16::MAX as u32);
+    let sub_h = (video_h / 6).clamp(60, 240);
+    Ok(Some((
+        MuxTrack {
+            kind: TrackKind::Subtitle,
+            timescale: 1000,
+            width: sub_w,
+            height: sub_h,
+            language: Some(sub.language.clone()),
+            stsd_payload: build_tx3g_stsd_payload(sub_w as u16, sub_h as u16),
+            samples,
+        },
+        saved_cues,
+    )))
+}
+
+/// Slice tracks to `[clip.start_sec, clip.end_sec]` (snapping video back to nearest preceding
+/// keyframe and aligning audio to the same start instant) and optionally drop video tracks.
+/// Returns the actual start timestamp (seconds) that samples now correspond to (`0.0` if unclipped).
+pub fn slice_mp4_tracks(
+    tracks: &mut Vec<MuxTrack>,
+    track_base_secs: &[f64],
+    clip: Option<crate::media::ClipRange>,
+    audio_only: bool,
+) -> Result<f64, BarqBeamError> {
+    let mut pairs: Vec<(MuxTrack, f64)> = tracks
+        .drain(..)
+        .enumerate()
+        .map(|(i, t)| (t, track_base_secs.get(i).copied().unwrap_or(0.0)))
+        .collect();
+
+    if audio_only {
+        pairs.retain(|(t, _)| t.kind == TrackKind::Audio);
+        if pairs.is_empty() {
+            return Err(BarqBeamError::InvalidOperation(
+                "No audio track found in media stream".to_string(),
+            ));
+        }
+    }
+
+    let mut anchor_out = 0.0f64;
+
+    if let Some(c) = clip {
+        let anchor_abs_start = if let Some((v_track, v_base)) =
+            pairs.iter_mut().find(|(t, _)| t.kind == TrackKind::Video)
+        {
+            let times = sample_times_sec(v_track, *v_base);
+            let total_video_end = times.last().copied().unwrap_or(0.0)
+                + v_track
+                    .samples
+                    .last()
+                    .map(|s| s.duration as f64 / v_track.timescale.max(1) as f64)
+                    .unwrap_or(0.0);
+            let target_idx = if let Some(idx) = times.iter().position(|&t| t + 1e-6 >= c.start_sec) {
+                idx
+            } else if total_video_end > c.start_sec {
+                v_track.samples.len() - 1
+            } else {
+                return Err(BarqBeamError::InvalidOperation(
+                    "Clip start time exceeds media duration".to_string(),
+                ));
+            };
+            let v_start_idx = (0..=target_idx)
+                .rev()
+                .find(|&i| v_track.samples[i].is_sync)
+                .unwrap_or(0);
+            let anchor = times[v_start_idx];
+            let v_end_idx = match c.end_sec {
+                Some(end) => times
+                    .iter()
+                    .enumerate()
+                    .skip(v_start_idx + 1)
+                    .find(|&(_, &t)| t >= end)
+                    .map(|(i, _)| i)
+                    .unwrap_or(v_track.samples.len())
+                    .max(v_start_idx + 1),
+                None => v_track.samples.len(),
+            };
+            v_track.samples = v_track.samples[v_start_idx..v_end_idx].to_vec();
+            anchor
+        } else {
+            c.start_sec
+        };
+        anchor_out = anchor_abs_start;
+
+        for (track, base) in pairs.iter_mut() {
+            if track.kind != TrackKind::Audio || track.samples.is_empty() {
+                continue;
+            }
+            let times = sample_times_sec(track, *base);
+            let total_audio_end = times.last().copied().unwrap_or(0.0)
+                + track
+                    .samples
+                    .last()
+                    .map(|s| s.duration as f64 / track.timescale.max(1) as f64)
+                    .unwrap_or(0.0);
+            let a_start_idx = if anchor_abs_start <= *base + 1e-6 {
+                0
+            } else if let Some(idx) = times.iter().position(|&t| t + 1e-6 >= anchor_abs_start) {
+                idx
+            } else if total_audio_end > anchor_abs_start {
+                track.samples.len() - 1
+            } else {
+                return Err(BarqBeamError::InvalidOperation(
+                    "Clip start time exceeds audio duration".to_string(),
+                ));
+            };
+            let a_end_idx = match c.end_sec {
+                Some(end) => times
+                    .iter()
+                    .enumerate()
+                    .skip(a_start_idx + 1)
+                    .find(|&(_, &t)| t >= end)
+                    .map(|(i, _)| i)
+                    .unwrap_or(track.samples.len())
+                    .max(a_start_idx + 1),
+                None => track.samples.len(),
+            };
+            track.samples = track.samples[a_start_idx..a_end_idx].to_vec();
+        }
+    }
+
+    *tracks = pairs.into_iter().map(|(t, _)| t).collect();
+    Ok(anchor_out)
+}
+
+/// Remux one or two MP4/fMP4/M4A files into a single unified fast-start `.mp4` or `.m4a`.
 pub fn mux_mp4_files(
     video_path: &Path,
     audio_path: Option<&Path>,
     out_path: &Path,
 ) -> Result<(), BarqBeamError> {
-    let mut tracks = extract_mp4_tracks(video_path, 0)?;
-    let mut sources: Vec<&Path> = vec![video_path];
+    mux_mp4_files_with_options(video_path, audio_path, out_path, 0.0, 0.0, None, false)
+}
 
+/// Remux one or two MP4/fMP4/M4A files with optional clip trimming, per-track start offsets,
+/// and audio-only extraction.
+pub fn mux_mp4_files_with_options(
+    video_path: &Path,
+    audio_path: Option<&Path>,
+    out_path: &Path,
+    video_base_sec: f64,
+    audio_base_sec: f64,
+    clip: Option<crate::media::ClipRange>,
+    audio_only: bool,
+) -> Result<(), BarqBeamError> {
+    mux_mp4_files_with_subtitles(
+        video_path,
+        audio_path,
+        out_path,
+        video_base_sec,
+        audio_base_sec,
+        clip,
+        audio_only,
+        None,
+        0.0,
+    )
+}
+
+/// Remux MP4/fMP4/M4A files with optional clip trimming, audio-only extraction, and an embedded
+/// `tx3g` soft subtitle track (offset by `subtitle_extra_offset_sec` + keyframe clip anchor).
+#[allow(clippy::too_many_arguments)]
+pub fn mux_mp4_files_with_subtitles(
+    video_path: &Path,
+    audio_path: Option<&Path>,
+    out_path: &Path,
+    video_base_sec: f64,
+    audio_base_sec: f64,
+    clip: Option<crate::media::ClipRange>,
+    audio_only: bool,
+    subtitle: Option<&EmbeddedSubtitle>,
+    subtitle_extra_offset_sec: f64,
+) -> Result<(), BarqBeamError> {
+    let mut tracks: Vec<MuxTrack> = Vec::new();
+    let mut base_secs: Vec<f64> = Vec::new();
+
+    for t in extract_mp4_tracks(video_path, 0)? {
+        tracks.push(t);
+        base_secs.push(video_base_sec);
+    }
+
+    let mut owned_sources: Vec<std::path::PathBuf> = vec![video_path.to_path_buf()];
     if let Some(aud) = audio_path {
-        let aud_tracks = extract_mp4_tracks(aud, 1)?;
+        let aud_idx = owned_sources.len();
+        let aud_tracks = extract_mp4_tracks(aud, aud_idx)?;
         for t in aud_tracks {
             if t.kind == TrackKind::Audio {
                 tracks.push(t);
+                base_secs.push(audio_base_sec);
             }
         }
-        sources.push(aud);
+        owned_sources.push(aud.to_path_buf());
     }
 
-    write_muxed_mp4(&sources, &tracks, out_path)
+    let anchor_sec = if clip.is_some() || audio_only {
+        slice_mp4_tracks(&mut tracks, &base_secs, clip, audio_only)?
+    } else {
+        base_secs.first().copied().unwrap_or(0.0)
+    };
+
+    let mut temp_sub_file: Option<std::path::PathBuf> = None;
+    let mut sidecar_cues: Option<Vec<(u64, u64, String)>> = None;
+    if !audio_only {
+        if let Some(sub) = subtitle {
+            if !sub.cues.is_empty() {
+                let (vw, vh, dur_ms) = tracks
+                    .iter()
+                    .find(|t| t.kind == TrackKind::Video)
+                    .map(|v| {
+                        let d_ms = (v.total_duration_units() * 1000) / (v.timescale.max(1) as u64);
+                        (v.width, v.height, d_ms)
+                    })
+                    .unwrap_or((1280, 720, 0));
+                let sub_tmp = out_path.with_extension("tx3g.tmp");
+                let anchor_ms = ((anchor_sec + subtitle_extra_offset_sec).max(0.0) * 1000.0).round() as u64;
+                let sub_idx = owned_sources.len();
+                if let Some((sub_track, norm)) =
+                    build_tx3g_track(sub, vw, vh, dur_ms, anchor_ms, &sub_tmp, sub_idx)?
+                {
+                    owned_sources.push(sub_tmp.clone());
+                    tracks.push(sub_track);
+                    temp_sub_file = Some(sub_tmp);
+                    sidecar_cues = Some(norm);
+                }
+            }
+        }
+    }
+
+    let src_refs: Vec<&Path> = owned_sources.iter().map(|p| p.as_path()).collect();
+    let res = write_muxed_mp4(&src_refs, &tracks, out_path);
+    if let Some(tmp) = temp_sub_file {
+        let _ = std::fs::remove_file(tmp);
+    }
+    if res.is_ok() {
+        // Also emit a matching `<basename>.srt` sidecar so Windows 11 Media Player
+        // (which ignores embedded MP4 `tx3g` tracks) loads subtitles automatically.
+        if let Some(cues) = sidecar_cues {
+            let borrowed: Vec<(u64, u64, &str)> =
+                cues.iter().map(|(s, e, t)| (*s, *e, t.as_str())).collect();
+            let _ = write_sidecar_srt_from_cues(out_path, &borrowed);
+        }
+    }
+    res
 }
 
 #[cfg(test)]
@@ -1329,6 +1869,7 @@ mod tests {
             timescale: 90000,
             width: 1280,
             height: 720,
+            language: None,
             stsd_payload: minimal_avc1_stsd_payload(1280, 720),
             samples: (0..3)
                 .map(|i| SampleRef {
@@ -1346,6 +1887,7 @@ mod tests {
             timescale: 44100,
             width: 0,
             height: 0,
+            language: None,
             stsd_payload: minimal_mp4a_stsd_payload(44100),
             samples: (0..4)
                 .map(|i| SampleRef {
@@ -1428,6 +1970,7 @@ mod tests {
             timescale: 15360,
             width: 360,
             height: 640,
+            language: None,
             stsd_payload: minimal_avc1_stsd_payload(360, 640),
             samples: (0..4)
                 .map(|i| SampleRef {
@@ -1445,6 +1988,7 @@ mod tests {
             timescale: 44100,
             width: 0,
             height: 0,
+            language: None,
             stsd_payload: aud_stsd,
             samples: (0..4)
                 .map(|i| SampleRef {
@@ -1487,6 +2031,187 @@ mod tests {
         assert_eq!(es_id, 2);
         let avg_bps = be_u32(&esds_slice[16..20]);
         assert!(avg_bps > 0);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_mp4_slice_clip_keyframe_snap_and_audio_only() {
+        let dir = std::env::temp_dir().join(format!("barqbeam_mp4_clip_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let vid_raw = dir.join("v.bin");
+        let aud_raw = dir.join("a.bin");
+        let vid_mp4 = dir.join("v.mp4");
+        let aud_m4a = dir.join("a.m4a");
+        let out_clip = dir.join("clipped.mp4");
+        let out_audio = dir.join("extracted.m4a");
+
+        std::fs::write(&vid_raw, vec![0xAAu8; 6000]).unwrap();
+        std::fs::write(&aud_raw, vec![0x55u8; 4000]).unwrap();
+
+        // Video @ 10s base: 6 frames of 1s each, keyframes at idx 0 (10s) and idx 3 (13s)
+        let v_track = MuxTrack {
+            kind: TrackKind::Video,
+            timescale: 1000,
+            width: 1280,
+            height: 720,
+            language: None,
+            stsd_payload: minimal_avc1_stsd_payload(1280, 720),
+            samples: (0..6)
+                .map(|i| SampleRef {
+                    source_idx: 0,
+                    offset: (i * 1000) as u64,
+                    size: 1000,
+                    duration: 1000,
+                    cts_offset: 0,
+                    is_sync: i == 0 || i == 3,
+                })
+                .collect(),
+        };
+        // Audio @ 9s base: 10 samples of 1s each (9s..19s)
+        let a_track = MuxTrack {
+            kind: TrackKind::Audio,
+            timescale: 1000,
+            width: 0,
+            height: 0,
+            language: None,
+            stsd_payload: minimal_mp4a_stsd_payload(44100),
+            samples: (0..8)
+                .map(|i| SampleRef {
+                    source_idx: 0,
+                    offset: (i * 500) as u64,
+                    size: 500,
+                    duration: 1000,
+                    cts_offset: 0,
+                    is_sync: true,
+                })
+                .collect(),
+        };
+        write_muxed_mp4(&[&vid_raw], &[v_track], &vid_mp4).unwrap();
+        write_muxed_mp4(&[&aud_raw], &[a_track], &aud_m4a).unwrap();
+
+        // Clip 14.0..15.5 -> video snaps back to keyframe at 13.0s (idx 3), keeps [3, 4] (13s, 14s).
+        // Audio aligns to anchor 13.0s (with audio base 9.0s -> idx 4 = 13s, idx 5 = 14s, idx 6 = 15s -> 3 samples? 15s < 15.5s).
+        let clip = crate::media::ClipRange::from_options(Some(14.0), Some(15.5))
+            .unwrap()
+            .unwrap();
+        mux_mp4_files_with_options(&vid_mp4, Some(&aud_m4a), &out_clip, 10.0, 9.0, Some(clip), false)
+            .unwrap();
+
+        let clipped_tracks = extract_mp4_tracks(&out_clip, 0).unwrap();
+        assert_eq!(clipped_tracks.len(), 2);
+        assert_eq!(clipped_tracks[0].kind, TrackKind::Video);
+        assert_eq!(clipped_tracks[0].samples.len(), 3); // 13s, 14s, 15s (< 15.5) -> stop at idx 6 (16s >= 15.5)? Wait: idx 3(13), 4(14), 5(15), end stops at end of file = 6 -> 3 samples!
+        assert_eq!(clipped_tracks[1].kind, TrackKind::Audio);
+        assert_eq!(clipped_tracks[1].samples.len(), 3); // idx 4(13), 5(14), 6(15)
+
+        // Audio-only extraction produces M4A brand and drops video track cleanly
+        mux_mp4_files_with_options(&vid_mp4, Some(&aud_m4a), &out_audio, 10.0, 9.0, Some(clip), true)
+            .unwrap();
+        let aud_only_tracks = extract_mp4_tracks(&out_audio, 0).unwrap();
+        assert_eq!(aud_only_tracks.len(), 1);
+        assert_eq!(aud_only_tracks[0].kind, TrackKind::Audio);
+        assert_eq!(aud_only_tracks[0].samples.len(), 2); // idx 5(14s), idx 6(15s) since anchor = c.start_sec (14s)
+
+        let ftyp_head = std::fs::read(&out_audio).unwrap();
+        assert_eq!(&ftyp_head[8..12], b"M4A ");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn test_mp4_mux_with_tx3g_subtitles_and_clip() {
+        let dir = std::env::temp_dir().join(format!("barqbeam_mp4_sub_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let vid_raw = dir.join("v.bin");
+        let aud_raw = dir.join("a.bin");
+        let vid_mp4 = dir.join("v.mp4");
+        let aud_m4a = dir.join("a.m4a");
+        let out_mp4 = dir.join("subtitled.mp4");
+
+        std::fs::write(&vid_raw, vec![0xAAu8; 6000]).unwrap();
+        std::fs::write(&aud_raw, vec![0x55u8; 3000]).unwrap();
+
+        let v_track = MuxTrack {
+            kind: TrackKind::Video,
+            timescale: 1000,
+            width: 1280,
+            height: 720,
+            language: None,
+            stsd_payload: minimal_avc1_stsd_payload(1280, 720),
+            samples: (0..6)
+                .map(|i| SampleRef {
+                    source_idx: 0,
+                    offset: (i * 1000) as u64,
+                    size: 1000,
+                    duration: 1000,
+                    cts_offset: 0,
+                    is_sync: i == 0 || i == 2,
+                })
+                .collect(),
+        };
+        let a_track = MuxTrack {
+            kind: TrackKind::Audio,
+            timescale: 1000,
+            width: 0,
+            height: 0,
+            language: None,
+            stsd_payload: minimal_mp4a_stsd_payload(44100),
+            samples: (0..6)
+                .map(|i| SampleRef {
+                    source_idx: 0,
+                    offset: (i * 500) as u64,
+                    size: 500,
+                    duration: 1000,
+                    cts_offset: 0,
+                    is_sync: true,
+                })
+                .collect(),
+        };
+        write_muxed_mp4(&[&vid_raw], &[v_track], &vid_mp4).unwrap();
+        write_muxed_mp4(&[&aud_raw], &[a_track], &aud_m4a).unwrap();
+
+        let sub = EmbeddedSubtitle {
+            language: "ar".to_string(),
+            name: "Arabic".to_string(),
+            cues: vec![
+                SubtitleCue { start_ms: 500, end_ms: 1500, text: "Before clip".to_string() },
+                SubtitleCue { start_ms: 2500, end_ms: 3800, text: "مرحباً بالعالم".to_string() },
+            ],
+        };
+        let clip = crate::media::ClipRange::from_options(Some(2.0), Some(5.0))
+            .unwrap()
+            .unwrap();
+        mux_mp4_files_with_subtitles(
+            &vid_mp4,
+            Some(&aud_m4a),
+            &out_mp4,
+            0.0,
+            0.0,
+            Some(clip),
+            false,
+            Some(&sub),
+            0.0,
+        )
+        .unwrap();
+
+        let bytes = std::fs::read(&out_mp4).unwrap();
+        assert!(bytes.windows(4).any(|w| w == b"sbtl"));
+        assert!(bytes.windows(4).any(|w| w == b"nmhd"));
+        assert!(bytes.windows(4).any(|w| w == b"tx3g"));
+        assert!(bytes.windows("مرحباً بالعالم".len()).any(|w| w == "مرحباً بالعالم".as_bytes()));
+
+        let parsed = extract_mp4_tracks(&out_mp4, 0).unwrap();
+        let sub_tr = parsed.iter().find(|t| t.kind == TrackKind::Subtitle).expect("subtitle track");
+        assert!(sub_tr.samples.len() >= 2);
+        // First sample is 500ms blank gap (2000ms -> 2500ms shifted by clip anchor 2000ms)
+        assert_eq!(sub_tr.samples[0].duration, 500);
+        assert_eq!(sub_tr.samples[1].duration, 1300);
+
+        let sidecar_srt = std::fs::read_to_string(out_mp4.with_extension("srt")).expect("sidecar srt");
+        assert!(sidecar_srt.contains("00:00:00,500 --> 00:00:01,800"));
+        assert!(sidecar_srt.contains("مرحباً بالعالم"));
+        assert!(!sidecar_srt.contains("Before clip"));
 
         let _ = std::fs::remove_dir_all(&dir);
     }

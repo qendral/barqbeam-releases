@@ -28,6 +28,7 @@ import { save, open } from "@tauri-apps/plugin-dialog";
 import { writeTextFile, readTextFile } from "@tauri-apps/plugin-fs";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
+import { readClipboardText } from "@/lib/clipboard";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -137,7 +138,7 @@ export function MenuBar({ isMaximized = false, onToggleMaximize }: MenuBarProps)
 
   const handleAddFromClipboard = async () => {
     try {
-      const text = await navigator.clipboard.readText();
+      const text = await readClipboardText();
       const urls = parseUrls(text);
       if (urls.length === 0) {
         toast.info(t('toasts.noUrlsInClipboard'));

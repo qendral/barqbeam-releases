@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useUIStore } from '@/stores/ui';
 import { cn, parseUrls } from '@/lib/utils';
 import { setPendingClipboardUrls } from '@/lib/events';
+import { readClipboardText } from '@/lib/clipboard';
 
 interface ContextMenuItem {
   label: string;
@@ -188,7 +189,7 @@ export function useGlobalContextMenu() {
           shortcut: '⌘V',
           onClick: async () => {
             try {
-              const text = await navigator.clipboard.readText();
+              const text = await readClipboardText();
               const urls = parseUrls(text);
               if (urls.length === 0) return;
               

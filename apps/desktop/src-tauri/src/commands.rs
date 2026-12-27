@@ -63,6 +63,35 @@ pub async fn add_download(
     suppress_progress_popup: Option<bool>,
 ) -> Result<Download, String> {
     tracing::info!("[add_download] URL={} start_later={:?}", &url, start_later);
+    if barqbeam_core::torrent::is_torrent_download_url(&url) {
+        let queue_uuid = Uuid::parse_str(&queue_id).map_err(|e| e.to_string())?;
+        let category_uuid = category_id
+            .map(|s| Uuid::parse_str(&s))
+            .transpose()
+            .map_err(|e| e.to_string())?;
+        let dest_path = PathBuf::from(destination);
+        let auto_start = !start_later.unwrap_or(false);
+        let filename_hint = probed_info.as_ref().and_then(|p| p.filename.clone());
+        let size_hint = probed_info.as_ref().and_then(|p| p.size);
+        let dl = state
+            .with_core_async(|core| async move {
+                core.add_torrent_download(
+                    Some(&url),
+                    None,
+                    dest_path,
+                    queue_uuid,
+                    category_uuid,
+                    filename_hint,
+                    size_hint,
+                    None,
+                    auto_start,
+                )
+                .await
+            })
+            .await?;
+        maybe_open_floating_progress(&app_handle, auto_start, suppress_progress_popup, &dl);
+        return Ok(dl);
+    }
     // Auto-detect HLS/DASH streaming URLs and route to the Pure-Rust media pipeline.
     if let Some(proto_str) = is_streaming_url(&url) {
         let filename = probed_info.as_ref().and_then(|p| p.filename.clone());
@@ -330,6 +359,7 @@ pub async fn refresh_download_url(
 }
 
 /// Start a Pure-Rust media download (HLS, DASH, or Direct Dual-Track Video+Audio).
+#[allow(clippy::too_many_arguments)]
 #[tauri::command(rename_all = "snake_case")]
 pub async fn start_media_download(
     app_handle: tauri::AppHandle,
@@ -344,14 +374,24 @@ pub async fn start_media_download(
     referrer: Option<String>,
     headers: Option<std::collections::HashMap<String, String>>,
     destination: Option<String>,
+    clip_start_sec: Option<f64>,
+    clip_end_sec: Option<f64>,
+    audio_only: Option<bool>,
+    subtitle_url: Option<String>,
+    subtitle_lang: Option<String>,
     start_later: Option<bool>,
     suppress_progress_popup: Option<bool>,
 ) -> Result<barqbeam_types::Download, String> {
+    let audio_only_flag = audio_only.unwrap_or(false);
     tracing::info!(
-        "[start_media_download] protocol={} variant={:?} dual_audio={} start_later={:?}",
+        "[start_media_download] protocol={} variant={:?} dual_audio={} audio_only={} embed_sub={} clip=({:?}, {:?}) start_later={:?}",
         protocol,
         variant_index,
         audio_url.is_some(),
+        audio_only_flag,
+        subtitle_url.is_some(),
+        clip_start_sec,
+        clip_end_sec,
         start_later,
     );
     let parsed_protocol = match protocol.to_ascii_lowercase().as_str() {
@@ -367,7 +407,7 @@ pub async fn start_media_download(
     let auto_start = !start_later.unwrap_or(false);
     let dl = state
         .with_core_async(|core| async move {
-            core.download_media_stream(
+            core.download_media_stream_with_options(
                 &master_url,
                 parsed_protocol,
                 audio_url,
@@ -378,6 +418,11 @@ pub async fn start_media_download(
                 referrer,
                 headers,
                 dest_path,
+                clip_start_sec,
+                clip_end_sec,
+                audio_only_flag,
+                subtitle_url,
+                subtitle_lang,
                 auto_start,
             )
             .await
@@ -748,10 +793,38 @@ pub async fn open_file(path: String) -> Result<(), String> {
     
     #[cfg(target_os = "windows")]
     {
-        std::process::Command::new("cmd")
-            .args(["/C", "start", "", &path.to_string_lossy()])
-            .spawn()
-            .map_err(|e| e.to_string())?;
+        if !path.exists() {
+            return Err(format!("File does not exist: {}", path.display()));
+        }
+        extern "system" {
+            fn ShellExecuteW(
+                hwnd: isize,
+                lp_operation: *const u16,
+                lp_file: *const u16,
+                lp_parameters: *const u16,
+                lp_directory: *const u16,
+                n_show_cmd: i32,
+            ) -> isize;
+        }
+        let to_wide = |s: &str| -> Vec<u16> {
+            s.encode_utf16().chain(std::iter::once(0)).collect()
+        };
+        let normalized = path.to_string_lossy().replace('/', "\\");
+        let op_w = to_wide("open");
+        let file_w = to_wide(&normalized);
+        let res = unsafe {
+            ShellExecuteW(
+                0,
+                op_w.as_ptr(),
+                file_w.as_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                1,
+            )
+        };
+        if res <= 32 {
+            return Err(format!("Failed to open file (ShellExecuteW code {})", res));
+        }
     }
     
     #[cfg(target_os = "linux")]
@@ -1624,4 +1697,211 @@ pub async fn download_subtitle(
     std::fs::write(&out_path, content.as_bytes())
         .map_err(|e| format!("Failed to save subtitle file: {}", e))?;
     Ok(out_path.to_string_lossy().to_string())
+}
+
+/// Read plain text directly from the OS clipboard (bypasses WebView2 navigator.clipboard permission glitches).
+#[tauri::command]
+pub fn read_clipboard_text() -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        const CF_UNICODETEXT: u32 = 13;
+
+        extern "system" {
+            fn OpenClipboard(hwnd_new_owner: isize) -> i32;
+            fn GetClipboardData(format: u32) -> isize;
+            fn CloseClipboard() -> i32;
+            fn GlobalLock(hmem: isize) -> *const u16;
+            fn GlobalUnlock(hmem: isize) -> i32;
+        }
+
+        let mut opened = false;
+        for _ in 0..5 {
+            if unsafe { OpenClipboard(0) } != 0 {
+                opened = true;
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        if !opened {
+            return Err("Could not open system clipboard".to_string());
+        }
+
+        let result = (|| {
+            let handle = unsafe { GetClipboardData(CF_UNICODETEXT) };
+            if handle == 0 {
+                return Ok(String::new());
+            }
+            let ptr = unsafe { GlobalLock(handle) };
+            if ptr.is_null() {
+                return Ok(String::new());
+            }
+            let text = unsafe {
+                let mut len = 0usize;
+                while *ptr.add(len) != 0 {
+                    len += 1;
+                }
+                let slice = std::slice::from_raw_parts(ptr, len);
+                String::from_utf16_lossy(slice)
+            };
+            unsafe {
+                GlobalUnlock(handle);
+            }
+            Ok(text)
+        })();
+
+        unsafe {
+            CloseClipboard();
+        }
+        return result;
+    }
+
+    #[cfg(not(windows))]
+    {
+        Err("Native clipboard reader is only implemented on Windows".to_string())
+    }
+}
+
+fn read_torrent_bytes_input(
+    torrent_base64: Option<String>,
+    file_path: Option<String>,
+) -> Result<Option<Vec<u8>>, String> {
+    if let Some(path) = file_path.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+        let bytes = std::fs::read(&path)
+            .map_err(|e| format!("Failed to read .torrent file '{}': {}", path, e))?;
+        return Ok(Some(bytes));
+    }
+    if let Some(b64) = torrent_base64.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+        use base64::Engine as _;
+        let payload = b64.split(',').last().unwrap_or(&b64);
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(payload)
+            .map_err(|e| format!("Invalid .torrent payload: {}", e))?;
+        return Ok(Some(bytes));
+    }
+    Ok(None)
+}
+
+/// Probe a `magnet:` URI, `.torrent` URL, or local/dropped `.torrent` file.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn probe_torrent(
+    state: State<'_, AppState>,
+    url: Option<String>,
+    torrent_base64: Option<String>,
+    file_path: Option<String>,
+) -> Result<barqbeam_types::TorrentProbeInfo, String> {
+    let bytes = read_torrent_bytes_input(torrent_base64, file_path)?;
+    state
+        .with_core_async(|core| async move {
+            core.probe_torrent(url.as_deref(), bytes.as_deref()).await
+        })
+        .await
+}
+
+/// Add and optionally start a BitTorrent download from a `magnet:` URI or `.torrent` file.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command(rename_all = "snake_case")]
+pub async fn start_torrent_download(
+    app_handle: tauri::AppHandle,
+    state: State<'_, AppState>,
+    url: Option<String>,
+    torrent_base64: Option<String>,
+    file_path: Option<String>,
+    destination: String,
+    queue_id: String,
+    category_id: Option<String>,
+    filename: Option<String>,
+    total_size: Option<u64>,
+    only_files: Option<Vec<usize>>,
+    start_later: Option<bool>,
+    suppress_progress_popup: Option<bool>,
+) -> Result<Download, String> {
+    let bytes = read_torrent_bytes_input(torrent_base64, file_path)?;
+    let queue_uuid = Uuid::parse_str(&queue_id).map_err(|e| e.to_string())?;
+    let category_uuid = category_id
+        .map(|s| Uuid::parse_str(&s))
+        .transpose()
+        .map_err(|e| e.to_string())?;
+    let dest_path = PathBuf::from(destination);
+    let auto_start = !start_later.unwrap_or(false);
+
+    let dl = state
+        .with_core_async(|core| async move {
+            core.add_torrent_download(
+                url.as_deref(),
+                bytes,
+                dest_path,
+                queue_uuid,
+                category_uuid,
+                filename,
+                total_size,
+                only_files,
+                auto_start,
+            )
+            .await
+        })
+        .await?;
+
+    maybe_open_floating_progress(&app_handle, auto_start, suppress_progress_popup, &dl);
+    Ok(dl)
+}
+
+/// Inspect a remote `.zip` archive via HTTP `Range` without downloading the whole file.
+#[tauri::command(rename_all = "snake_case")]
+pub async fn probe_remote_zip(
+    state: State<'_, AppState>,
+    url: String,
+    cookies: Option<String>,
+    headers: Option<std::collections::HashMap<String, String>>,
+) -> Result<barqbeam_types::RemoteZipProbeInfo, String> {
+    state
+        .with_core_async(|core| async move {
+            core.probe_remote_zip(&url, cookies, headers).await
+        })
+        .await
+}
+
+/// Stream and extract only the selected entries from a remote `.zip` archive.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command(rename_all = "snake_case")]
+pub async fn start_zip_peek_download(
+    app_handle: tauri::AppHandle,
+    state: State<'_, AppState>,
+    url: String,
+    entries: Vec<barqbeam_types::RemoteZipEntry>,
+    destination: String,
+    queue_id: String,
+    category_id: Option<String>,
+    filename: Option<String>,
+    cookies: Option<String>,
+    headers: Option<std::collections::HashMap<String, String>>,
+    start_later: Option<bool>,
+    suppress_progress_popup: Option<bool>,
+) -> Result<Download, String> {
+    let queue_uuid = Uuid::parse_str(&queue_id).map_err(|e| e.to_string())?;
+    let category_uuid = category_id
+        .map(|s| Uuid::parse_str(&s))
+        .transpose()
+        .map_err(|e| e.to_string())?;
+    let dest_path = PathBuf::from(destination);
+    let auto_start = !start_later.unwrap_or(false);
+
+    let dl = state
+        .with_core_async(|core| async move {
+            core.start_zip_peek_download(
+                &url,
+                entries,
+                dest_path,
+                queue_uuid,
+                category_uuid,
+                filename,
+                cookies,
+                headers,
+                auto_start,
+            )
+            .await
+        })
+        .await?;
+
+    maybe_open_floating_progress(&app_handle, auto_start, suppress_progress_popup, &dl);
+    Ok(dl)
 }

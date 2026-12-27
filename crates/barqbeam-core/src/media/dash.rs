@@ -404,18 +404,37 @@ fn parse_mpd(xml: &str) -> Result<(Vec<AdaptationSet>, f64, Option<String>), Bar
     Ok((adaptation_sets, duration_secs, mpd_base_url))
 }
 
-/// Parse ISO BMFF `sidx` (Segment Index) box bytes into consecutive subsegment byte ranges.
-fn parse_sidx_subsegment_ranges(sidx_bytes: &[u8], first_byte_after_sidx: u64) -> Vec<(u64, u64)> {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SidxEntry {
+    pub byte_range: (u64, u64),
+    pub start_sec: f64,
+    pub duration_sec: f64,
+}
+
+/// Parse ISO BMFF `sidx` (Segment Index) box bytes into timed subsegment byte ranges.
+pub fn parse_sidx_entries(sidx_bytes: &[u8], first_byte_after_sidx: u64) -> Vec<SidxEntry> {
     if sidx_bytes.len() < 32 || &sidx_bytes[4..8] != b"sidx" {
         return Vec::new();
     }
     let version = sidx_bytes[8];
+    let timescale = u32::from_be_bytes([
+        sidx_bytes[16],
+        sidx_bytes[17],
+        sidx_bytes[18],
+        sidx_bytes[19],
+    ])
+    .max(1);
     let mut pos;
     let first_offset = if version == 0 {
         if sidx_bytes.len() < 32 {
             return Vec::new();
         }
-        let foff = u32::from_be_bytes([sidx_bytes[24], sidx_bytes[25], sidx_bytes[26], sidx_bytes[27]]) as u64;
+        let foff = u32::from_be_bytes([
+            sidx_bytes[24],
+            sidx_bytes[25],
+            sidx_bytes[26],
+            sidx_bytes[27],
+        ]) as u64;
         pos = 28;
         foff
     } else {
@@ -423,8 +442,14 @@ fn parse_sidx_subsegment_ranges(sidx_bytes: &[u8], first_byte_after_sidx: u64) -
             return Vec::new();
         }
         let foff = u64::from_be_bytes([
-            sidx_bytes[28], sidx_bytes[29], sidx_bytes[30], sidx_bytes[31],
-            sidx_bytes[32], sidx_bytes[33], sidx_bytes[34], sidx_bytes[35],
+            sidx_bytes[28],
+            sidx_bytes[29],
+            sidx_bytes[30],
+            sidx_bytes[31],
+            sidx_bytes[32],
+            sidx_bytes[33],
+            sidx_bytes[34],
+            sidx_bytes[35],
         ]);
         pos = 36;
         foff
@@ -437,21 +462,38 @@ fn parse_sidx_subsegment_ranges(sidx_bytes: &[u8], first_byte_after_sidx: u64) -
     pos += 4;
 
     let mut cur_offset = first_byte_after_sidx + first_offset;
-    let mut ranges = Vec::with_capacity(ref_count);
+    let mut cur_ticks: u64 = 0;
+    let mut entries = Vec::with_capacity(ref_count);
     for _ in 0..ref_count {
         if pos + 12 > sidx_bytes.len() {
             break;
         }
-        let w0 = u32::from_be_bytes([sidx_bytes[pos], sidx_bytes[pos + 1], sidx_bytes[pos + 2], sidx_bytes[pos + 3]]);
+        let w0 = u32::from_be_bytes([
+            sidx_bytes[pos],
+            sidx_bytes[pos + 1],
+            sidx_bytes[pos + 2],
+            sidx_bytes[pos + 3],
+        ]);
         let ref_type = (w0 >> 31) & 1;
         let ref_size = (w0 & 0x7FFF_FFFF) as u64;
+        let subseg_dur = u32::from_be_bytes([
+            sidx_bytes[pos + 4],
+            sidx_bytes[pos + 5],
+            sidx_bytes[pos + 6],
+            sidx_bytes[pos + 7],
+        ]) as u64;
         if ref_type == 0 && ref_size > 0 {
-            ranges.push((cur_offset, cur_offset + ref_size - 1));
+            entries.push(SidxEntry {
+                byte_range: (cur_offset, cur_offset + ref_size - 1),
+                start_sec: cur_ticks as f64 / timescale as f64,
+                duration_sec: subseg_dur as f64 / timescale as f64,
+            });
+            cur_ticks = cur_ticks.saturating_add(subseg_dur);
         }
         cur_offset += ref_size;
         pos += 12;
     }
-    ranges
+    entries
 }
 
 fn parse_iso8601_duration(s: &str) -> f64 {
@@ -640,7 +682,8 @@ impl DashHandler {
                     let mut specs = Vec::new();
                     if !rep.seg_timeline.is_empty() {
                         let entries = expand_timeline(&rep.seg_timeline, duration, timescale);
-                        for (i, (t, _d)) in entries.into_iter().enumerate() {
+                        let t0 = entries.first().map(|&(t, _)| t).unwrap_or(0);
+                        for (i, (t, d)) in entries.into_iter().enumerate() {
                             let num = start + i as u64;
                             let seg = expand_template(media_tpl, num, t, rep_id, bw);
                             specs.push(MediaSegmentSpec {
@@ -649,6 +692,8 @@ impl DashHandler {
                                 init_url: if i == 0 { init_url.clone() } else { None },
                                 init_byte_range: None,
                                 encryption: None,
+                                start_sec: Some(t.saturating_sub(t0) as f64 / timescale as f64),
+                                duration_sec: Some(d as f64 / timescale as f64),
                             });
                         }
                     } else if rep.seg_tpl_duration > 0 && duration > 0.0 {
@@ -664,6 +709,8 @@ impl DashHandler {
                                 init_url: if i == 0 { init_url.clone() } else { None },
                                 init_byte_range: None,
                                 encryption: None,
+                                start_sec: Some(i as f64 * seg_dur_secs),
+                                duration_sec: Some(seg_dur_secs),
                             });
                         }
                     }
@@ -680,8 +727,8 @@ impl DashHandler {
                         .fetch_bytes_range(&media_url, idx_range.0, idx_range.1, headers)
                         .await
                     {
-                        let ranges = parse_sidx_subsegment_ranges(&sidx_bytes, idx_range.1 + 1);
-                        if !ranges.is_empty() {
+                        let entries = parse_sidx_entries(&sidx_bytes, idx_range.1 + 1);
+                        if !entries.is_empty() {
                             let init_range = rep.seg_base_init_range.or_else(|| {
                                 if idx_range.0 > 0 {
                                     Some((0, idx_range.0 - 1))
@@ -689,12 +736,12 @@ impl DashHandler {
                                     None
                                 }
                             });
-                            return Ok(ranges
+                            return Ok(entries
                                 .into_iter()
                                 .enumerate()
-                                .map(|(i, br)| MediaSegmentSpec {
+                                .map(|(i, e)| MediaSegmentSpec {
                                     url: media_url.clone(),
-                                    byte_range: Some(br),
+                                    byte_range: Some(e.byte_range),
                                     init_url: if i == 0 && init_range.is_some() {
                                         Some(media_url.clone())
                                     } else {
@@ -702,6 +749,8 @@ impl DashHandler {
                                     },
                                     init_byte_range: if i == 0 { init_range } else { None },
                                     encryption: None,
+                                    start_sec: Some(e.start_sec),
+                                    duration_sec: Some(e.duration_sec),
                                 })
                                 .collect());
                         }
@@ -910,5 +959,40 @@ mod tests {
     #[test]
     fn test_iso8601_duration() {
         assert!((parse_iso8601_duration("PT1H2M3.5S") - 3723.5).abs() < 0.01);
+    }
+
+    #[test]
+    fn test_parse_sidx_entries_v0() {
+        let mut sidx = Vec::new();
+        let ref_count: u16 = 2;
+        let total_size: u32 = 32 + (ref_count as u32) * 12;
+        sidx.extend_from_slice(&total_size.to_be_bytes());
+        sidx.extend_from_slice(b"sidx");
+        sidx.push(0); // version
+        sidx.extend_from_slice(&[0u8; 3]); // flags
+        sidx.extend_from_slice(&1u32.to_be_bytes()); // reference_ID
+        sidx.extend_from_slice(&1000u32.to_be_bytes()); // timescale = 1000
+        sidx.extend_from_slice(&0u32.to_be_bytes()); // earliest_presentation_time
+        sidx.extend_from_slice(&16u32.to_be_bytes()); // first_offset = 16
+        sidx.extend_from_slice(&0u16.to_be_bytes()); // reserved
+        sidx.extend_from_slice(&ref_count.to_be_bytes());
+
+        // Entry 0: 500 bytes, 2000 ticks (2.0s)
+        sidx.extend_from_slice(&500u32.to_be_bytes());
+        sidx.extend_from_slice(&2000u32.to_be_bytes());
+        sidx.extend_from_slice(&0u32.to_be_bytes());
+        // Entry 1: 700 bytes, 2500 ticks (2.5s)
+        sidx.extend_from_slice(&700u32.to_be_bytes());
+        sidx.extend_from_slice(&2500u32.to_be_bytes());
+        sidx.extend_from_slice(&0u32.to_be_bytes());
+
+        let entries = parse_sidx_entries(&sidx, 1000);
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].byte_range, (1016, 1515));
+        assert!((entries[0].start_sec - 0.0).abs() < 1e-6);
+        assert!((entries[0].duration_sec - 2.0).abs() < 1e-6);
+        assert_eq!(entries[1].byte_range, (1516, 2215));
+        assert!((entries[1].start_sec - 2.0).abs() < 1e-6);
+        assert!((entries[1].duration_sec - 2.5).abs() < 1e-6);
     }
 }
